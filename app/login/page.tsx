@@ -143,7 +143,12 @@ export default function LoginPage() {
       // Успешный вход — сбрасываем счётчик и переходим на /p
       window.localStorage.removeItem(GUARD_STORAGE_KEY);
       setAttempts(0);
-      router.push(LOGIN_CONFIG.afterLoginRoute);
+      // Если включена галочка "Запомнить меня" — на 30 дней, иначе до закрытия браузера
+const maxAge = rememberMe ? '; max-age=2592000' : '';
+document.cookie = `stepny_auth=1; path=/; SameSite=Lax${maxAge}`;
+
+router.push(LOGIN_CONFIG.afterLoginRoute);
+router.refresh();
     } finally {
       setIsLoading(false);
     }
