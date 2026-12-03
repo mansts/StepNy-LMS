@@ -38,7 +38,7 @@ export default function TutorStudentsPage() {
   const loadStudents = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/students');
+      const res = await fetch('/api/students', { credentials: 'same-origin' });
       if (res.ok) {
         const data = await res.json();
         setStudents(data.students || []);
@@ -75,7 +75,7 @@ export default function TutorStudentsPage() {
     setModalOpen(true);
   };
 
-    const handleSave = async (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
     setSaving(true);
@@ -114,25 +114,12 @@ export default function TutorStudentsPage() {
     }
   };
 
-
-      const data = await res.json();
-      if (!res.ok) {
-        setFormError(data.error || 'Ошибка сохранения');
-        return;
-      }
-
-      setModalOpen(false);
-      await loadStudents();
-    } catch {
-      setFormError('Ошибка сети');
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const handleDelete = async (id: string) => {
     if (!window.confirm(t.deleteConfirm)) return;
-    const res = await fetch(`/api/students/${id}`, { method: 'DELETE' });
+    const res = await fetch(`/api/students/${id}`, {
+      method: 'DELETE',
+      credentials: 'same-origin',
+    });
     if (res.ok) {
       setStudents((prev) => prev.filter((s) => s.id !== id));
     }
