@@ -1,0 +1,317 @@
+.stepny-login-section {
+  width: 100%;
+  min-height: calc(100vh - 96px - 220px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px 64px;
+  background-color: var(--stepny-bg, #FFFFFF);
+}
+
+.stepny-login-card {
+  width: 100%;
+  max-width: 430px;
+  padding: 36px 32px;
+  border-radius: 22px;
+  background-color: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  box-shadow: 0 14px 40px rgba(15, 23, 42, 0.06);
+  animation: stepnyLoginAppear 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes stepnyLoginAppear {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stepny-login-head {
+  margin-bottom: 28px;
+}
+
+.stepny-login-title {
+  margin: 0 0 8px;
+  font-family: var(--stepny-font-heading);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #0f172a;
+}
+
+.stepny-login-subtitle {
+  margin: 0;
+  font-family: var(--stepny-font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  color: #64748b;
+}
+
+.stepny-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.stepny-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.stepny-label {
+  font-family: var(--stepny-font-heading);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.stepny-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.stepny-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 13px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background-color: #FFFFFF;
+  color: #0f172a;
+  font-family: var(--stepny-font-body);
+  font-size: 14.5px;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.stepny-input.has-toggle {
+  padding-right: 46px;
+}
+
+.stepny-input::placeholder {
+  color: #94a3b8;
+}
+
+.stepny-input:focus {
+  border-color: #171C2B;
+  box-shadow: 0 0 0 3px rgba(23, 28, 43, 0.1);
+}
+
+.stepny-input:disabled {
+  background-color: #f8fafc;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.stepny-eye-btn {
+  position: absolute;
+  right: 8px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.18s ease, background-color 0.18s ease;
+}
+
+.stepny-eye-btn:hover:not(:disabled) {
+  color: #0f172a;
+  background-color: rgba(15, 23, 42, 0.05);
+}
+
+.stepny-eye-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.stepny-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: #334155;
+  cursor: pointer;
+  user-select: none;
+}
+
+.stepny-checkbox {
+  width: 16px;
+  height: 16px;
+  accent-color: #171C2B;
+  cursor: pointer;
+}
+
+.stepny-error-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background-color: rgba(220, 38, 38, 0.07);
+  border: 1px solid rgba(220, 38, 38, 0.22);
+  color: #b91c1c;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.stepny-submit-btn {
+  width: 100%;
+  height: 50px;
+  margin-top: 4px;
+  border: none;
+  border-radius: 14px;
+  background-color: #171C2B;
+  color: #FFFFFF;
+  font-family: var(--stepny-font-heading);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.18s ease, background-color 0.2s ease, opacity 0.2s ease;
+}
+
+.stepny-submit-btn:hover:not(:disabled) {
+  background-color: #232a40;
+  transform: translateY(-1px);
+}
+
+.stepny-submit-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.stepny-submit-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Кнопка "Нет аккаунта?" внизу карточки */
+.stepny-login-footer {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  text-align: center;
+}
+
+.stepny-no-account-btn {
+  background: transparent;
+  border: none;
+  padding: 6px 10px;
+  border-radius: 10px;
+  color: #171C2B;
+  font-family: var(--stepny-font-heading);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, opacity 0.18s ease;
+}
+
+.stepny-no-account-btn:hover {
+  background-color: rgba(23, 28, 43, 0.06);
+}
+
+/* Модальное меню про Тьютора */
+.stepny-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background-color: rgba(15, 23, 42, 0.35);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: stepnyFadeIn 0.18s ease both;
+}
+
+@keyframes stepnyFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.stepny-modal-box {
+  width: 100%;
+  max-width: 380px;
+  padding: 28px 24px 24px;
+  border-radius: 20px;
+  background-color: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.2);
+  text-align: center;
+  animation: stepnyModalPop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes stepnyModalPop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.stepny-modal-title {
+  margin: 0 0 10px;
+  font-family: var(--stepny-font-heading);
+  font-size: 20px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.stepny-modal-text {
+  margin: 0 0 22px;
+  font-family: var(--stepny-font-body);
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: #334155;
+}
+
+.stepny-modal-close-btn {
+  width: 100%;
+  height: 44px;
+  border: none;
+  border-radius: 12px;
+  background-color: #171C2B;
+  color: #FFFFFF;
+  font-family: var(--stepny-font-heading);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+
+.stepny-modal-close-btn:hover {
+  background-color: #232a40;
+}
+
+@media (max-width: 640px) {
+  .stepny-login-section {
+    padding: 20px 14px 48px;
+  }
+
+  .stepny-login-card {
+    padding: 26px 20px;
+    border-radius: 18px;
+  }
+
+  .stepny-login-title {
+    font-size: 24px;
+  }
+
+  .stepny-input {
+    height: 46px;
+  }
+
+  .stepny-submit-btn {
+    height: 48px;
+  }
+}
