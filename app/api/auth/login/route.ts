@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase';
+import { hashPasswordArgon2id, verifyPasswordArgon2id } from '@/lib/security';
 
 export async function POST(request: Request) {
   try {
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
       const supabase = getSupabaseAdmin();
       const { data: student, error } = await supabase
         .from('students')
-        .select('id, login, password')
+        .select('id, login, password, password_hash')
         .eq('login', login)
         .maybeSingle();
 
@@ -32,9 +33,25 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'db_error' }, { status: 500 });
       }
 
-      if (student && student.password === password) {
-        role = 'student';
-        userId = student.id;
+      if (student) {
+        let isValid = false;
+
+        if (student.password_hash) {
+          isValid = await verifyPasswordArgon2id(password, student.password_hash);
+        } else if (student.password === password) {
+          // Автоматически переводим старого ученика на Argon2id при входе
+          isValid = true;
+          const newHash = await hashPasswordArgon2id(password);
+          await supabase
+            .from('students')
+            .update({ password_hash: newHash })
+            .eq('id', student.id);
+        }
+
+        if (isValid) {
+          role = 'student';
+          userId = student.id;
+        }
       }
     }
 
