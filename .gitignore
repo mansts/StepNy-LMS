@@ -46,3 +46,17 @@ next-env.d.ts
 .eslintcache
 .turbo
 .swc
+
+# additional cache
+/.vercel/output/
+*.log
+
+# IDE
+.idea/
+
+# temporary files
+*.tmp
+*.bak
+
+# environment example
+!.env.example
