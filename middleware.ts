@@ -6,6 +6,18 @@ export function middleware(request: NextRequest) {
   const role = request.cookies.get('stepny_role')?.value;
   const { pathname } = request.nextUrl;
 
+  // Если уже вошёл и открыл /login — сразу отправляем в свой кабинет
+  if (pathname === '/login') {
+    if (isAuth && role === 'tutor') {
+      return NextResponse.redirect(new URL('/t', request.url));
+    }
+    if (isAuth && role === 'student') {
+      return NextResponse.redirect(new URL('/p', request.url));
+    }
+    return NextResponse.next();
+  }
+
+  // Неавторизованных отправляем на /login
   if (!isAuth) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
@@ -15,9 +27,14 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/p', request.url));
   }
 
+  // Тьютора не пускаем в ученические разделы /p (переводим на /t)
+  if (pathname.startsWith('/p') && role === 'tutor') {
+    return NextResponse.redirect(new URL('/t', request.url));
+  }
+
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/p', '/p/:path*', '/t', '/t/:path*'],
+  matcher: ['/login', '/p', '/p/:path*', '/t', '/t/:path*'],
 };
