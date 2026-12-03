@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase';
 import { hashPasswordArgon2id } from '@/lib/security';
 
+const SAFE_FIELDS =
+  'id, first_name, last_name, grade, birth_year, email, phone, login, created_at';
+
 function isTutor(request: NextRequest): boolean {
   return (
     request.cookies.get('stepny_auth')?.value === '1' &&
@@ -18,7 +21,7 @@ export async function GET(request: NextRequest) {
     const supabase = getSupabaseAdmin();
     const { data, error } = await supabase
       .from('students')
-      .select('*')
+      .select(SAFE_FIELDS)
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -77,10 +80,9 @@ export async function POST(request: NextRequest) {
         email,
         phone,
         login,
-        password,
         password_hash,
       })
-      .select()
+      .select(SAFE_FIELDS)
       .single();
 
     if (error) {
