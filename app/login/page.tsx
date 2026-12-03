@@ -7,11 +7,20 @@ import { LOGIN_CONFIG, LOGIN_TEXTS } from '@/config/login';
 import { useLanguage } from '@/context/LanguageContext';
 
 const GUARD_STORAGE_KEY = 'stepny_login_guard';
+const STUDENTS_STORAGE_KEY = 'stepny_students';
 
 interface GuardState {
   attempts: number;
   lockedUntil: number | null;
 }
+
+interface StoredStudent {
+  id: string;
+  login: string;
+  password: string;
+}
+
+type UserRole = 'tutor' | 'student';
 
 function formatTimer(totalSeconds: number): string {
   const mins = Math.floor(totalSeconds / 60);
@@ -38,7 +47,7 @@ export default function LoginPage() {
 
   const isLocked = remainingSeconds > 0;
 
-  // Восстанавливаем состояние попыток из localStorage
+  // Восстанавливаем счётчик попыток из localStorage
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(GUARD_STORAGE_KEY);
@@ -59,7 +68,7 @@ export default function LoginPage() {
     }
   }, []);
 
-  // Таймер обратного отсчёта при блокировке
+  // Таймер блокировки
   useEffect(() => {
     if (!lockedUntil) return;
 
@@ -81,7 +90,7 @@ export default function LoginPage() {
     return () => window.clearInterval(interval);
   }, [lockedUntil]);
 
-  // Закрытие модального окна по клавише Esc
+  // Закрытие окна Тьютора по Esc
   useEffect(() => {
     if (!tutorModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -112,11 +121,38 @@ export default function LoginPage() {
     }
   };
 
-  // Заглушка проверки (позже заменим на реальный API-запрос к базе данных)
-  const verifyCredentials = async (userLogin: string, userPassword: string): Promise<boolean> => {
-    await new Promise((resolve) => setTimeout(resolve, 450));
-    // Временные тестовые данные для проверки: логин "student", пароль "stepny"
-    return userLogin === 'student' && userPassword === 'stepny';
+  // Временная проверка (позже перенесём на сервер + БД)
+  const verifyCredentials = async (
+    userLogin: string,
+    userPassword: string
+  ): Promise<{ role: UserRole; userId?: string } | null> => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    if (userLogin === 'tutor' && userPassword === 'stepnu') {
+      return { role: 'tutor' };
+    }
+
+    if (userLogin === 'student' && userPassword === 'stepny') {
+      return { role: 'student', userId: 'demo-student' };
+    }
+
+    // Проверяем учеников, добавленных тьютором в localStorage
+    try {
+      const rawStudents = window.localStorage.getItem(STUDENTS_STORAGE_KEY);
+      if (rawStudents) {
+        const list: StoredStudent[] = JSON.parse(rawStudents);
+        const found = list.find(
+          (s) => s.login === userLogin && s.password === userPassword
+        );
+        if (found) {
+          return { role: 'student', userId: found.id };
+        }
+      }
+    } catch {
+      // Игнорируем повреждённые данные
+    }
+
+    return null;
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -133,22 +169,27 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      const isValid = await verifyCredentials(trimmedLogin, password);
+      const result = await verifyCredentials(trimmedLogin, password);
 
-      if (!isValid) {
+      if (!result) {
         registerFailedAttempt();
         return;
       }
 
-      // Успешный вход — сбрасываем счётчик и переходим на /p
       window.localStorage.removeItem(GUARD_STORAGE_KEY);
       setAttempts(0);
-      // Если включена галочка "Запомнить меня" — на 30 дней, иначе до закрытия браузера
-const maxAge = rememberMe ? '; max-age=2592000' : '';
-document.cookie = `stepny_auth=1; path=/; SameSite=Lax${maxAge}`;
 
-router.push(LOGIN_CONFIG.afterLoginRoute);
-router.refresh();
+      const maxAge = remember ? '; max-age=2592000' : '';
+      document.cookie = `stepny_auth=1; path=/; SameSite=Lax${maxAge}`;
+      document.cookie = `stepny_role=${result.role}; path=/; SameSite=Lax${maxAge}`;
+
+      if (result.userId) {
+        document.cookie = `stepny_uid=${encodeURIComponent(result.userId)}; path=/; SameSite=Lax${maxAge}`;
+      }
+
+      const targetRoute = result.role === 'tutor' ? '/t' : LOGIN_CONFIG.afterLoginRoute;
+      router.push(targetRoute);
+      router.refresh();
     } finally {
       setIsLoading(false);
     }
@@ -270,7 +311,6 @@ router.refresh();
         </div>
       </div>
 
-      {/* Окно "Нет аккаунта?" */}
       {tutorModalOpen && (
         <div
           className="stepny-modal-backdrop"
