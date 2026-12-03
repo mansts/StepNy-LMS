@@ -35,11 +35,21 @@ export const TUTOR_SECTIONS: TutorSectionCard[] = [
   {
     id: 'lessons',
     href: '/t/lessons',
-    title: { ru: 'Уроки и банк заданий', kk: 'Сабақтар мен тапсырмалар', en: 'Lessons & Task Bank' },
+    title: { ru: 'Уроки', kk: 'Сабақтар', en: 'Lessons' },
     description: {
-      ru: 'Разделы, темы, режимы With / Solo, доступ и автоперевод заданий',
-      kk: 'Бөлімдер, тақырыптар, With / Solo, рұқсат және автоаударма',
-      en: 'Sections, topics, With / Solo modes, access lock and auto-translate',
+      ru: 'Классы 1–12, разделы, темы, With / Solo, доски, конспекты и доступ',
+      kk: '1–12 сыныптар, бөлімдер, тақырыптар, With / Solo, тақталар және рұқсат',
+      en: 'Grades 1–12, sections, topics, With / Solo, boards, notes and access',
+    },
+  },
+  {
+    id: 'bank',
+    href: '/t/bank',
+    title: { ru: 'Банк заданий', kk: 'Тапсырмалар банкі', en: 'Task Bank' },
+    description: {
+      ru: 'Отдельная база заданий категорий A / B / C с автопереводом',
+      kk: 'Автоаудармасы бар A / B / C санатты тапсырмалар базасы',
+      en: 'Standalone A / B / C task database with auto-translation',
     },
   },
   {
