@@ -18,7 +18,6 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [lang, setLangState] = useState<LanguageCode>('ru');
 
-  // Загружаем сохранённый язык после монтирования (без ошибок гидратации в Next.js)
   useEffect(() => {
     const saved = window.localStorage.getItem(STORAGE_KEY) as LanguageCode | null;
     if (saved && VALID_LANGS.includes(saved)) {
