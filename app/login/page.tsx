@@ -1,26 +1,16 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import '@/styles/stepny-login.css';
 import { LOGIN_CONFIG, LOGIN_TEXTS } from '@/config/login';
 import { useLanguage } from '@/context/LanguageContext';
 
 const GUARD_STORAGE_KEY = 'stepny_login_guard';
-const STUDENTS_STORAGE_KEY = 'stepny_students';
 
 interface GuardState {
   attempts: number;
   lockedUntil: number | null;
 }
-
-interface StoredStudent {
-  id: string;
-  login: string;
-  password: string;
-}
-
-type UserRole = 'tutor' | 'student';
 
 function formatTimer(totalSeconds: number): string {
   const mins = Math.floor(totalSeconds / 60);
@@ -29,7 +19,6 @@ function formatTimer(totalSeconds: number): string {
 }
 
 export default function LoginPage() {
-  const router = useRouter();
   const { lang } = useLanguage();
   const t = LOGIN_TEXTS[lang];
 
@@ -47,7 +36,6 @@ export default function LoginPage() {
 
   const isLocked = remainingSeconds > 0;
 
-  // Восстанавливаем счётчик попыток из localStorage
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(GUARD_STORAGE_KEY);
@@ -68,7 +56,6 @@ export default function LoginPage() {
     }
   }, []);
 
-  // Таймер блокировки
   useEffect(() => {
     if (!lockedUntil) return;
 
@@ -90,7 +77,6 @@ export default function LoginPage() {
     return () => window.clearInterval(interval);
   }, [lockedUntil]);
 
-  // Закрытие окна Тьютора по Esc
   useEffect(() => {
     if (!tutorModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -121,40 +107,6 @@ export default function LoginPage() {
     }
   };
 
-  // Временная проверка (позже перенесём на сервер + БД)
-  const verifyCredentials = async (
-    userLogin: string,
-    userPassword: string
-  ): Promise<{ role: UserRole; userId?: string } | null> => {
-    await new Promise((resolve) => setTimeout(resolve, 400));
-
-    if (userLogin === 'tutor' && userPassword === 'stepnu') {
-      return { role: 'tutor' };
-    }
-
-    if (userLogin === 'student' && userPassword === 'stepny') {
-      return { role: 'student', userId: 'demo-student' };
-    }
-
-    // Проверяем учеников, добавленных тьютором в localStorage
-    try {
-      const rawStudents = window.localStorage.getItem(STUDENTS_STORAGE_KEY);
-      if (rawStudents) {
-        const list: StoredStudent[] = JSON.parse(rawStudents);
-        const found = list.find(
-          (s) => s.login === userLogin && s.password === userPassword
-        );
-        if (found) {
-          return { role: 'student', userId: found.id };
-        }
-      }
-    } catch {
-      // Игнорируем повреждённые данные
-    }
-
-    return null;
-  };
-
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (isLocked || isLoading) return;
@@ -169,27 +121,39 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      const result = await verifyCredentials(trimmedLogin, password);
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          login: trimmedLogin,
+          password,
+          remember,
+        }),
+      });
 
-      if (!result) {
+      if (!res.ok) {
         registerFailedAttempt();
         return;
       }
 
+      const data = await res.json();
       window.localStorage.removeItem(GUARD_STORAGE_KEY);
       setAttempts(0);
 
+      // Дублируем cookie на клиенте на случай ограничений мобильного Safari
       const maxAge = remember ? '; max-age=2592000' : '';
       document.cookie = `stepny_auth=1; path=/; SameSite=Lax${maxAge}`;
-      document.cookie = `stepny_role=${result.role}; path=/; SameSite=Lax${maxAge}`;
-
-      if (result.userId) {
-        document.cookie = `stepny_uid=${encodeURIComponent(result.userId)}; path=/; SameSite=Lax${maxAge}`;
+      document.cookie = `stepny_role=${data.role}; path=/; SameSite=Lax${maxAge}`;
+      if (data.userId) {
+        document.cookie = `stepny_uid=${encodeURIComponent(data.userId)}; path=/; SameSite=Lax${maxAge}`;
       }
 
-      const targetRoute = result.role === 'tutor' ? '/t' : LOGIN_CONFIG.afterLoginRoute;
-      router.push(targetRoute);
-      router.refresh();
+      // Жёсткий переход — гарантированно сбрасывает кэш Next.js и передаёт cookie в middleware
+      const targetRoute = data.role === 'tutor' ? '/t' : LOGIN_CONFIG.afterLoginRoute;
+      window.location.href = targetRoute;
+    } catch {
+      registerFailedAttempt();
     } finally {
       setIsLoading(false);
     }
