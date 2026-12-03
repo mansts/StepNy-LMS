@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase';
 import { hashPasswordArgon2id } from '@/lib/security';
 
+const SAFE_FIELDS =
+  'id, first_name, last_name, grade, birth_year, email, phone, login, created_at';
+
 function isTutor(request: NextRequest): boolean {
   return (
     request.cookies.get('stepny_auth')?.value === '1' &&
@@ -22,7 +25,7 @@ export async function GET(
     const supabase = getSupabaseAdmin();
     const { data, error } = await supabase
       .from('students')
-      .select('*')
+      .select(SAFE_FIELDS)
       .eq('id', id)
       .maybeSingle();
 
@@ -61,33 +64,35 @@ export async function PATCH(
     const email = String(body.email || '').trim();
     const phone = String(body.phone || '').trim();
     const login = String(body.login || '').trim();
-    const password = String(body.password || '').trim();
+    const newPassword = String(body.password || '').trim();
 
-    if (!first_name || !last_name || !login || !password) {
+    if (!first_name || !last_name || !login) {
       return NextResponse.json(
-        { error: 'Заполните имя, фамилию, логин и пароль' },
+        { error: 'Заполните имя, фамилию и логин' },
         { status: 400 }
       );
     }
 
-    const password_hash = await hashPasswordArgon2id(password);
+    const updatePayload: Record<string, string> = {
+      first_name,
+      last_name,
+      grade,
+      birth_year,
+      email,
+      phone,
+      login,
+    };
+
+    if (newPassword) {
+      updatePayload.password_hash = await hashPasswordArgon2id(newPassword);
+    }
 
     const supabase = getSupabaseAdmin();
     const { data, error } = await supabase
       .from('students')
-      .update({
-        first_name,
-        last_name,
-        grade,
-        birth_year,
-        email,
-        phone,
-        login,
-        password,
-        password_hash,
-      })
+      .update(updatePayload)
       .eq('id', id)
-      .select()
+      .select(SAFE_FIELDS)
       .single();
 
     if (error) {
