@@ -24,7 +24,7 @@ const ibmPlexSans = IBM_Plex_Sans({
 });
 
 export const metadata: Metadata = {
-  title: 'LMS StepNy',
+  title: 'LMS - StepNy',
   description: 'Создано для вашего следующего шага',
 };
 
