@@ -1,0 +1,504 @@
+.stepny-lessons-wrap {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 20px 24px 72px;
+}
+
+.stepny-lessons-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.stepny-lessons-title {
+  margin: 0 0 6px;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #0f172a;
+}
+
+.stepny-lessons-sub {
+  margin: 0;
+  font-size: 14.5px;
+  color: #475569;
+}
+
+/* Полоса классов 1–12 */
+.stepny-grades-bar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  margin-bottom: 20px;
+}
+
+.stepny-grade-pill {
+  flex-shrink: 0;
+  padding: 9px 15px;
+  border-radius: 12px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: #ffffff;
+  color: #334155;
+  font-family: var(--stepny-font-heading);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.stepny-grade-pill:hover {
+  border-color: #171c2b;
+  color: #0f172a;
+}
+
+.stepny-grade-pill.is-active {
+  background: #171c2b;
+  border-color: #171c2b;
+  color: #ffffff;
+}
+
+/* Двухколоночный макет: слева дерево разделов/тем, справа рабочая область */
+.stepny-lessons-layout {
+  display: grid;
+  grid-template-columns: 330px 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.stepny-tree-panel {
+  border-radius: 20px;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: #ffffff;
+  padding: 16px;
+  max-height: 78vh;
+  overflow-y: auto;
+}
+
+.stepny-tree-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.stepny-tree-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.stepny-tree-search {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  font-size: 13.5px;
+  margin-bottom: 12px;
+  outline: none;
+}
+
+.stepny-tree-search:focus {
+  border-color: #171c2b;
+}
+
+.stepny-section-box {
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 10px;
+  background: #f8fafc;
+}
+
+.stepny-section-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stepny-section-name {
+  font-family: var(--stepny-font-heading);
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.35;
+}
+
+.stepny-icon-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.stepny-tiny-btn {
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stepny-tiny-btn:hover {
+  border-color: #171c2b;
+  color: #0f172a;
+}
+
+.stepny-tiny-btn.is-danger {
+  color: #dc2626;
+}
+
+.stepny-topics-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.stepny-topic-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: #ffffff;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.stepny-topic-item:hover {
+  border-color: rgba(23, 28, 43, 0.35);
+}
+
+.stepny-topic-item.is-active {
+  background: #171c2b;
+  color: #ffffff;
+  border-color: #171c2b;
+}
+
+.stepny-topic-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  flex: 1;
+}
+
+/* Правая панель редактора темы */
+.stepny-workspace {
+  border-radius: 20px;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: #ffffff;
+  padding: 22px;
+  min-height: 460px;
+}
+
+.stepny-empty-box {
+  padding: 54px 20px;
+  text-align: center;
+  color: #64748b;
+  font-size: 15px;
+}
+
+.stepny-topic-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  flex-wrap: wrap;
+}
+
+.stepny-topic-title {
+  margin: 0 0 4px;
+  font-size: 21px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.stepny-mode-tabs {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #f1f5f9;
+  margin-bottom: 16px;
+}
+
+.stepny-mode-tab {
+  padding: 9px 18px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-family: var(--stepny-font-heading);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.stepny-mode-tab.is-active {
+  background: #171c2b;
+  color: #ffffff;
+}
+
+.stepny-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.stepny-subtab {
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: #ffffff;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stepny-subtab.is-active {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+
+.stepny-info-banner {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  font-size: 13.5px;
+  color: #334155;
+  margin-bottom: 16px;
+}
+
+.stepny-variant-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+/* Карточка редактора задания + панель формул */
+.stepny-task-editor {
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 16px;
+  padding: 16px;
+  background: #f8fafc;
+  margin-bottom: 20px;
+}
+
+.stepny-math-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.stepny-math-btn {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  background: #ffffff;
+  color: #0f172a;
+  font-family: var(--stepny-font-heading);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stepny-math-btn:hover {
+  border-color: #171c2b;
+  background: #f1f5f9;
+}
+
+.stepny-textarea {
+  width: 100%;
+  min-height: 82px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  background: #ffffff;
+  color: #0f172a;
+  font-family: var(--stepny-font-body);
+  font-size: 14px;
+  resize: vertical;
+  outline: none;
+}
+
+.stepny-textarea:focus {
+  border-color: #171c2b;
+}
+
+.stepny-math-preview {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px dashed rgba(15, 23, 42, 0.2);
+  font-size: 16px;
+  color: #0f172a;
+  line-height: 1.7;
+}
+
+.stepny-lang-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* Список заданий */
+.stepny-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stepny-task-card {
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-radius: 14px;
+  padding: 14px 16px;
+  background: #ffffff;
+}
+
+.stepny-task-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.stepny-task-num {
+  font-family: var(--stepny-font-heading);
+  font-size: 13px;
+  font-weight: 700;
+  color: #171c2b;
+}
+
+.stepny-task-body {
+  font-size: 15.5px;
+  color: #0f172a;
+  line-height: 1.65;
+  margin-bottom: 8px;
+}
+
+.stepny-task-langs {
+  font-size: 12.5px;
+  color: #64748b;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 8px;
+}
+
+.stepny-task-ans {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+/* Рендер математических формул */
+.stepny-math-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 3px;
+  font-size: 0.9em;
+  line-height: 1.15;
+}
+
+.stepny-math-num {
+  padding: 0 4px 2px;
+  border-bottom: 1.5px solid currentColor;
+}
+
+.stepny-math-den {
+  padding: 2px 4px 0;
+}
+
+.stepny-math-sqrt {
+  display: inline-flex;
+  align-items: baseline;
+  margin: 0 2px;
+}
+
+.stepny-math-deg {
+  font-size: 0.68em;
+  margin-right: -2px;
+}
+
+.stepny-math-rad-sign {
+  font-size: 1.15em;
+  line-height: 1;
+}
+
+.stepny-math-rad-body {
+  border-top: 1.5px solid currentColor;
+  padding: 0 3px;
+  line-height: 1.15;
+}
+
+/* Список доступов в модалке */
+.stepny-access-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.stepny-access-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .stepny-lessons-wrap {
+    padding: 16px 14px 56px;
+  }
+
+  .stepny-lessons-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .stepny-tree-panel {
+    max-height: none;
+  }
+
+  .stepny-lang-grid {
+    grid-template-columns: 1fr;
+  }
+}
