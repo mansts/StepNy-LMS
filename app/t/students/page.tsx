@@ -27,13 +27,20 @@ export default function TutorStudentsPage() {
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_STUDENT_FORM);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
+
+  // Одноразовое окно с выданным паролем
+  const [issuedAccess, setIssuedAccess] = useState<{
+    name: string;
+    login: string;
+    password: string;
+  } | null>(null);
+  const [copiedIssued, setCopiedIssued] = useState(false);
 
   const loadStudents = useCallback(async () => {
     setLoading(true);
@@ -69,7 +76,7 @@ export default function TutorStudentsPage() {
       email: st.email || '',
       phone: st.phone || '',
       login: st.login,
-      password: st.password,
+      password: '', // Оставить пустым, чтобы не менять пароль
     });
     setFormError('');
     setModalOpen(true);
@@ -105,8 +112,22 @@ export default function TutorStudentsPage() {
         return;
       }
 
+      const plainPassword = form.password.trim();
+      const studentName = `${form.last_name} ${form.first_name}`.trim();
+      const studentLogin = form.login.trim();
+
       setModalOpen(false);
       await loadStudents();
+
+      // Показываем пароль один раз, если ученик создан или пароль был сброшен
+      if (plainPassword) {
+        setCopiedIssued(false);
+        setIssuedAccess({
+          name: studentName,
+          login: studentLogin,
+          password: plainPassword,
+        });
+      }
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Ошибка сети');
     } finally {
@@ -125,14 +146,15 @@ export default function TutorStudentsPage() {
     }
   };
 
-  const handleCopyAccess = async (st: StudentRecord) => {
-    const text = `LMS - StepNy\nЛогин: ${st.login}\nПароль: ${st.password}`;
+  const handleCopyIssued = async () => {
+    if (!issuedAccess) return;
+    const text = `LMS - StepNy\nЛогин: ${issuedAccess.login}\nПароль: ${issuedAccess.password}`;
     try {
       await navigator.clipboard.writeText(text);
-      setCopiedId(st.id);
-      setTimeout(() => setCopiedId(null), 1800);
+      setCopiedIssued(true);
+      setTimeout(() => setCopiedIssued(false), 1800);
     } catch {
-      // Игнорируем, если буфер недоступен
+      // Буфер недоступен
     }
   };
 
@@ -203,9 +225,7 @@ export default function TutorStudentsPage() {
                     Login: <code>{st.login}</code>
                   </span>
                   <span>•</span>
-                  <span>
-                    Pass: <code>{st.password}</code>
-                  </span>
+                  <span>Пароль защищён (Argon2id)</span>
                 </div>
 
                 <div className="stepny-student-actions">
@@ -218,16 +238,9 @@ export default function TutorStudentsPage() {
                   <button
                     type="button"
                     className="stepny-sm-btn"
-                    onClick={() => handleCopyAccess(st)}
-                  >
-                    {copiedId === st.id ? t.copied : t.copyAccess}
-                  </button>
-                  <button
-                    type="button"
-                    className="stepny-sm-btn"
                     onClick={() => openEditModal(st)}
                   >
-                    {t.edit}
+                    {t.edit} / Сброс пароля
                   </button>
                   <button
                     type="button"
@@ -340,11 +353,14 @@ export default function TutorStudentsPage() {
                 </div>
 
                 <div className="stepny-st-field">
-                  <label className="stepny-st-label">{t.fields.password}</label>
+                  <label className="stepny-st-label">
+                    {editingId ? 'Новый пароль (оставьте пустым, чтобы не менять)' : t.fields.password}
+                  </label>
                   <div className="stepny-pass-row">
                     <input
                       className="stepny-st-input"
-                      required
+                      required={!editingId}
+                      placeholder={editingId ? 'Не менять' : ''}
                       value={form.password}
                       onChange={(e) => setForm({ ...form, password: e.target.value })}
                     />
@@ -381,6 +397,56 @@ export default function TutorStudentsPage() {
           </div>
         </div>
       )}
+
+      {issuedAccess && (
+        <div
+          className="stepny-st-backdrop"
+          onClick={() => setIssuedAccess(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="stepny-st-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="stepny-st-modal-head">
+              <h2 className="stepny-st-modal-title">Доступ создан (сохраните сейчас)</h2>
+              <button
+                type="button"
+                className="stepny-avatar-close-x"
+                onClick={() => setIssuedAccess(null)}
+              >
+                ×
+              </button>
+            </div>
+
+            <p style={{ margin: '0 0 12px', fontSize: 14, color: '#475569' }}>
+              Пароль зашифрован в базе (Argon2id) и больше не будет показан. Скопируйте его и отправьте ученику <strong>{issuedAccess.name}</strong>.
+            </p>
+
+            <div className="stepny-student-creds" style={{ marginBottom: 16 }}>
+              <span>Login: <code>{issuedAccess.login}</code></span>
+              <span>•</span>
+              <span>Pass: <code>{issuedAccess.password}</code></span>
+            </div>
+
+            <div className="stepny-st-modal-footer">
+              <button
+                type="button"
+                className="stepny-btn-primary"
+                onClick={handleCopyIssued}
+              >
+                {copiedIssued ? t.copied : t.copyAccess}
+              </button>
+              <button
+                type="button"
+                className="stepny-btn-outline"
+                onClick={() => setIssuedAccess(null)}
+              >
+                Готово
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
+
