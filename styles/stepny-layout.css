@@ -1,0 +1,526 @@
+/* ================= БАЗОВЫЕ НАСТРОЙКИ И ШРИФТЫ ================= */
+:root {
+  --stepny-font-heading: var(--font-geist), var(--font-ibm-plex), -apple-system, BlinkMacSystemFont, sans-serif;
+  --stepny-font-body: var(--font-b612), var(--font-ibm-plex), -apple-system, BlinkMacSystemFont, sans-serif;
+  --stepny-bg: #FFFFFF;
+  --stepny-text: #0f172a;
+  --stepny-footer-bg: #171C2B;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--stepny-bg);
+  color: var(--stepny-text);
+  font-family: var(--stepny-font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--stepny-font-heading);
+}
+
+.stepny-body-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--stepny-bg);
+}
+
+.stepny-main-content {
+  flex: 1;
+  padding-top: 96px;
+}
+
+/* ================= ШАПКА (ЖИДКОЕ СТЕКЛО 50%) ================= */
+.stepny-header-wrap {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  padding: 16px 24px;
+  pointer-events: none;
+  transition: padding 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stepny-header-wrap.is-scrolled {
+  padding: 10px 24px;
+}
+
+.stepny-header-container {
+  position: relative;
+  max-width: 1200px;
+  margin: 0 auto;
+  pointer-events: auto;
+  animation: stepnyHeaderEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes stepnyHeaderEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.stepny-header-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 66px;
+  padding: 0 14px 0 24px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow:
+    0 10px 32px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+  transition:
+    height 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.3s ease,
+    background-color 0.25s ease;
+}
+
+.stepny-header-wrap.is-scrolled .stepny-header-bar {
+  height: 58px;
+  box-shadow:
+    0 12px 36px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.stepny-header-bar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 55%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.32);
+  transform: skewX(-24deg);
+  filter: blur(18px);
+  pointer-events: none;
+  animation: stepnyGlassSheen 1.4s ease-out 0.35s 1;
+}
+
+@keyframes stepnyGlassSheen {
+  from {
+    left: -70%;
+    opacity: 0.7;
+  }
+  to {
+    left: 140%;
+    opacity: 0;
+  }
+}
+
+.stepny-brand {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--stepny-font-heading);
+  color: #0f172a;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  text-decoration: none;
+  user-select: none;
+  white-space: nowrap;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.stepny-brand:hover {
+  opacity: 0.82;
+  transform: translateX(1px);
+}
+
+.stepny-actions {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stepny-circle-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  color: #0f172a;
+  cursor: pointer;
+  outline: none;
+  background: rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow:
+    0 4px 14px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  transition:
+    transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.stepny-circle-btn:hover {
+  transform: scale(1.07);
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow:
+    0 6px 18px rgba(15, 23, 42, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.stepny-circle-btn:active {
+  transform: scale(0.94);
+}
+
+.stepny-circle-btn[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.8);
+  transform: scale(1.04);
+}
+
+.stepny-globe-icon {
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stepny-circle-btn:hover .stepny-globe-icon,
+.stepny-circle-btn[aria-expanded="true"] .stepny-globe-icon {
+  transform: rotate(22deg);
+}
+
+.stepny-hamburger {
+  width: 18px;
+  height: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.stepny-hamburger-line {
+  display: block;
+  width: 100%;
+  height: 2px;
+  border-radius: 9999px;
+  background-color: currentColor;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  transform-origin: center;
+}
+
+.stepny-hamburger.is-open .stepny-hamburger-line:nth-child(1) {
+  transform: translateY(6px) rotate(45deg);
+}
+
+.stepny-hamburger.is-open .stepny-hamburger-line:nth-child(2) {
+  opacity: 0;
+  transform: scaleX(0.35);
+}
+
+.stepny-hamburger.is-open .stepny-hamburger-line:nth-child(3) {
+  transform: translateY(-6px) rotate(-45deg);
+}
+
+/* Выпадающие окна: 80% непрозрачности */
+.stepny-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  min-width: 215px;
+  padding: 8px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow:
+    0 16px 40px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transform-origin: top right;
+  animation: stepnyDropdownOpen 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes stepnyDropdownOpen {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.stepny-dropdown-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: none;
+  background: transparent;
+  color: #0f172a;
+  font-family: var(--stepny-font-body);
+  font-size: 14px;
+  font-weight: 400;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.18s ease, transform 0.18s ease;
+  animation: stepnyItemFade 0.24s ease both;
+}
+
+.stepny-dropdown-item:nth-child(1) { animation-delay: 0.02s; }
+.stepny-dropdown-item:nth-child(2) { animation-delay: 0.05s; }
+.stepny-dropdown-item:nth-child(3) { animation-delay: 0.08s; }
+.stepny-dropdown-item:nth-child(4) { animation-delay: 0.11s; }
+
+@keyframes stepnyItemFade {
+  from {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.stepny-dropdown-item:hover {
+  background: rgba(15, 23, 42, 0.07);
+  transform: translateX(2px);
+}
+
+.stepny-dropdown-item.is-active {
+  background: rgba(15, 23, 42, 0.1);
+  font-weight: 700;
+}
+
+.stepny-lang-badge {
+  font-family: var(--stepny-font-heading);
+  font-size: 11px;
+  font-weight: 700;
+  color: #334155;
+  letter-spacing: 0.04em;
+}
+
+.stepny-active-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: #0f172a;
+}
+
+/* ================= ФУТЕР (#171C2B) ================= */
+.stepny-footer {
+  width: 100%;
+  background-color: var(--stepny-footer-bg);
+  color: #FFFFFF;
+}
+
+.stepny-footer-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 48px 24px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 48px;
+}
+
+.stepny-footer-left {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 420px;
+}
+
+.stepny-footer-brand-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stepny-footer-copy {
+  font-family: var(--stepny-font-heading);
+  font-size: 18px;
+  font-weight: 700;
+  color: #FFFFFF;
+  letter-spacing: -0.02em;
+}
+
+.stepny-footer-tagline {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.stepny-footer-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.stepny-footer-link {
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 14px;
+  text-decoration: none;
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.stepny-footer-link:hover {
+  color: #FFFFFF;
+  transform: translateX(3px);
+}
+
+.stepny-footer-right {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 280px;
+}
+
+.stepny-footer-socials-title {
+  margin: 0;
+  font-family: var(--stepny-font-heading);
+  font-size: 16px;
+  font-weight: 600;
+  color: #FFFFFF;
+  letter-spacing: -0.01em;
+}
+
+.stepny-footer-socials-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stepny-footer-social-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.stepny-footer-social-label {
+  color: rgba(255, 255, 255, 0.58);
+  white-space: nowrap;
+}
+
+.stepny-footer-social-link {
+  color: rgba(255, 255, 255, 0.9);
+  text-decoration: none;
+  transition: color 0.2s ease;
+  word-break: break-word;
+}
+
+.stepny-footer-social-link:hover {
+  color: #FFFFFF;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ================= МОБИЛЬНАЯ АДАПТАЦИЯ ================= */
+@media (max-width: 720px) {
+  .stepny-footer-inner {
+    padding: 36px 18px;
+    flex-direction: column;
+    gap: 32px;
+  }
+
+  .stepny-footer-right {
+    min-width: 0;
+    width: 100%;
+    padding-top: 24px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+  }
+}
+
+@media (max-width: 640px) {
+  .stepny-header-wrap,
+  .stepny-header-wrap.is-scrolled {
+    padding: 12px 14px;
+  }
+
+  .stepny-header-bar,
+  .stepny-header-wrap.is-scrolled .stepny-header-bar {
+    height: 54px;
+    padding: 0 10px 0 16px;
+    border-radius: 16px;
+  }
+
+  .stepny-brand {
+    font-size: 15px;
+  }
+
+  .stepny-actions {
+    gap: 8px;
+  }
+
+  .stepny-circle-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .stepny-globe-icon {
+    width: 17px;
+    height: 17px;
+  }
+
+  .stepny-hamburger {
+    width: 15px;
+    height: 12px;
+  }
+
+  .stepny-hamburger.is-open .stepny-hamburger-line:nth-child(1) {
+    transform: translateY(5px) rotate(45deg);
+  }
+
+  .stepny-hamburger.is-open .stepny-hamburger-line:nth-child(3) {
+    transform: translateY(-5px) rotate(-45deg);
+  }
+
+  .stepny-dropdown {
+    min-width: 190px;
+    border-radius: 16px;
+    padding: 6px;
+  }
+
+  .stepny-dropdown-item {
+    padding: 10px 12px;
+    font-size: 13.5px;
+    border-radius: 10px;
+  }
+}
