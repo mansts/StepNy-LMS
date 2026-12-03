@@ -75,7 +75,7 @@ export default function TutorStudentsPage() {
     setModalOpen(true);
   };
 
-  const handleSave = async (e: React.FormEvent) => {
+    const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
     setSaving(true);
@@ -86,9 +86,34 @@ export default function TutorStudentsPage() {
 
       const res = await fetch(url, {
         method,
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       });
+
+      const rawText = await res.text();
+      let data: { error?: string } = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        setFormError(`Ошибка сервера (${res.status}): ${rawText.slice(0, 120)}`);
+        return;
+      }
+
+      if (!res.ok) {
+        setFormError(data.error || `Ошибка сохранения (${res.status})`);
+        return;
+      }
+
+      setModalOpen(false);
+      await loadStudents();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Ошибка сети');
+    } finally {
+      setSaving(false);
+    }
+  };
+
 
       const data = await res.json();
       if (!res.ok) {
