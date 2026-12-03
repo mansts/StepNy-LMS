@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase';
-import { hashPasswordArgon2id, verifyPasswordArgon2id } from '@/lib/security';
+import { verifyPasswordArgon2id } from '@/lib/security';
 
 export async function POST(request: Request) {
   try {
@@ -16,16 +16,14 @@ export async function POST(request: Request) {
     let role: 'tutor' | 'student' | null = null;
     let userId = '';
 
-    // Вход тьютора
     if (login === 'tutor' && password === 'stepnu') {
       role = 'tutor';
       userId = 'tutor-admin';
     } else {
-      // Проверка ученика в базе Supabase
       const supabase = getSupabaseAdmin();
       const { data: student, error } = await supabase
         .from('students')
-        .select('id, login, password, password_hash')
+        .select('id, login, password_hash')
         .eq('login', login)
         .maybeSingle();
 
@@ -33,21 +31,8 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'db_error' }, { status: 500 });
       }
 
-      if (student) {
-        let isValid = false;
-
-        if (student.password_hash) {
-          isValid = await verifyPasswordArgon2id(password, student.password_hash);
-        } else if (student.password === password) {
-          // Автоматически переводим старого ученика на Argon2id при входе
-          isValid = true;
-          const newHash = await hashPasswordArgon2id(password);
-          await supabase
-            .from('students')
-            .update({ password_hash: newHash })
-            .eq('id', student.id);
-        }
-
+      if (student?.password_hash) {
+        const isValid = await verifyPasswordArgon2id(password, student.password_hash);
         if (isValid) {
           role = 'student';
           userId = student.id;
