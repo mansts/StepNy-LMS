@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase';
+import { hashPasswordArgon2id } from '@/lib/security';
 
 function isTutor(request: NextRequest): boolean {
   return (
@@ -63,6 +64,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const password_hash = await hashPasswordArgon2id(password);
+
     const supabase = getSupabaseAdmin();
     const { data, error } = await supabase
       .from('students')
@@ -75,6 +78,7 @@ export async function POST(request: NextRequest) {
         phone,
         login,
         password,
+        password_hash,
       })
       .select()
       .single();
