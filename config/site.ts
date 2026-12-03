@@ -30,12 +30,12 @@ export const LANGUAGES: LanguageOption[] = [
 export const HEADER_MENU_ITEMS: NavLinkItem[] = [
   {
     id: 'home',
-    href: '/',
+    href: '/p/g',
     labels: { ru: 'Главная', kk: 'Басты бет', en: 'Home' },
   },
   {
     id: 'course',
-    href: '/course',
+    href: '/p/c',
     labels: { ru: 'Курс', kk: 'Курс', en: 'Course' },
   },
   {
@@ -45,7 +45,7 @@ export const HEADER_MENU_ITEMS: NavLinkItem[] = [
   },
   {
     id: 'settings',
-    href: '/settings',
+    href: '/p/settings',
     labels: { ru: 'Настройки', kk: 'Баптаулар', en: 'Settings' },
   },
 ];
