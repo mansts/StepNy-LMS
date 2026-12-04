@@ -12,6 +12,8 @@ export interface DeskStroke {
 interface InteractiveDeskProps {
   topicId: string;
   taskId: string | null;
+  studentId?: string;
+  title?: string;
   initialPages?: Record<number, DeskStroke[]>;
   maxPages?: number;
   height?: number;
@@ -22,6 +24,7 @@ const COLORS = ['#0f172a', '#2563eb', '#dc2626', '#16a34a', '#9333ea'];
 export function InteractiveDesk({
   topicId,
   taskId,
+  studentId,
   initialPages,
   maxPages = 5,
   height = 420,
@@ -55,7 +58,7 @@ export function InteractiveDesk({
       setPageCount(1);
     }
     setCurrentPage(1);
-  }, [topicId, taskId, initialPages, maxPages]);
+  }, [topicId, taskId, studentId, initialPages, maxPages]);
 
   const drawStroke = (ctx: CanvasRenderingContext2D, stroke: DeskStroke) => {
     if (!stroke.points.length) return;
@@ -86,9 +89,15 @@ export function InteractiveDesk({
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y);
       ctx.lineTo(p1.x, p1.y);
-      ctx.lineTo(p1.x - head * Math.cos(angle - Math.PI / 6), p1.y - head * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(
+        p1.x - head * Math.cos(angle - Math.PI / 6),
+        p1.y - head * Math.sin(angle - Math.PI / 6)
+      );
       ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p1.x - head * Math.cos(angle + Math.PI / 6), p1.y - head * Math.sin(angle + Math.PI / 6));
+      ctx.lineTo(
+        p1.x - head * Math.cos(angle + Math.PI / 6),
+        p1.y - head * Math.sin(angle + Math.PI / 6)
+      );
       ctx.stroke();
     } else if (stroke.tool === 'rect') {
       ctx.strokeRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y);
@@ -108,10 +117,8 @@ export function InteractiveDesk({
       const cx = (p0.x + p1.x) / 2;
       const cy = (p0.y + p1.y) / 2;
       ctx.beginPath();
-      // Ось X
       ctx.moveTo(Math.min(p0.x, p1.x), cy);
       ctx.lineTo(Math.max(p0.x, p1.x), cy);
-      // Ось Y
       ctx.moveTo(cx, Math.min(p0.y, p1.y));
       ctx.lineTo(cx, Math.max(p0.y, p1.y));
       ctx.stroke();
@@ -130,7 +137,6 @@ export function InteractiveDesk({
       const h = canvas.height;
       ctx.clearRect(0, 0, w, h);
 
-      // Фон: только клетка
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = '#e2e8f0';
@@ -167,6 +173,7 @@ export function InteractiveDesk({
         body: JSON.stringify({
           topic_id: topicId,
           task_id: taskId,
+          ...(studentId ? { student_id: studentId } : {}),
           board_index: pageNum,
           strokes_json: strokes,
         }),
@@ -245,7 +252,6 @@ export function InteractiveDesk({
         backgroundColor: '#ffffff',
       }}
     >
-      {/* Кнопка открытия/закрытия меню инструментов */}
       <div
         className="stepny-no-print"
         style={{
@@ -288,7 +294,6 @@ export function InteractiveDesk({
               maxWidth: 320,
             }}
           >
-            {/* Страницы (если maxPages > 1) */}
             {maxPages > 1 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                 {Array.from({ length: pageCount }, (_, i) => i + 1).map((p) => (
@@ -314,7 +319,6 @@ export function InteractiveDesk({
               </div>
             )}
 
-            {/* Математические и базовые инструменты */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {[
                 { id: 'pen', label: 'Ручка' },
@@ -342,7 +346,6 @@ export function InteractiveDesk({
               ))}
             </div>
 
-            {/* Цвета и толщина */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               {COLORS.map((c) => (
                 <button
@@ -370,7 +373,6 @@ export function InteractiveDesk({
               />
             </div>
 
-            {/* Действия */}
             <div style={{ display: 'flex', gap: 6 }}>
               <button type="button" className="stepny-tiny-btn" onClick={handleUndo}>
                 ↩ Назад
