@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import '@/styles/stepny-tutor.css';
 import '@/styles/stepny-lessons.css';
 import '@/styles/stepny-desk.css';
@@ -67,21 +67,66 @@ export default function StudentCoursesPage() {
   const { lang } = useLanguage();
 
   const [subjects, setSubjects] = useState<SubjectItem[]>([]);
-  const [selectedSubjectId, setSelectedSubjectId] = useState<string>('');
   const [sections, setSections] = useState<SectionItem[]>([]);
   const [topics, setTopics] = useState<TopicItem[]>([]);
   const [access, setAccess] = useState<AccessItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
-  const [tasks, setTasks] = useState<TaskItem[]>([]);
-  const [boardsMap, setBoardsMap] = useState<Record<string, Record<number, DeskStroke[]>>>({});
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
+  // Состояния раскрытия аккордеонов (предметы, разделы, темы)
+  const [openSubjects, setOpenSubjects] = useState<Record<string, boolean>>({});
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
+  const [openTopics, setOpenTopics] = useState<Record<string, boolean>>({});
+
+  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
   const [activeMode, setActiveMode] = useState<'with' | 'solo'>('with');
-  const [withBlock, setWithBlock] = useState<'main' | 'classwork' | 'test1' | 'test2' | 'homework'>('main');
   const [soloBlock, setSoloBlock] = useState<'classwork' | 'solo_test'>('classwork');
   const [soloVariant, setSoloVariant] = useState<number>(1);
+
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
+  const [boardsMap, setBoardsMap] = useState<Record<string, Record<number, DeskStroke[]>>>({});
   const [studentAnswers, setStudentAnswers] = useState<Record<string, string>>({});
+
+  const pickLang = (ru: string, kk: string, en: string) => {
+    if (lang === 'kk' && kk) return kk;
+    if (lang === 'en' && en) return en;
+    return ru || kk || en;
+  };
+
+  // Приоритет: Математика всегда первая
+  const sortedSubjects = useMemo(() => {
+    return [...subjects].sort((a, b) => {
+      const aMath = a.title_ru.toLowerCase().includes('матем') ? 0 : 1;
+      const bMath = b.title_ru.toLowerCase().includes('матем') ? 0 : 1;
+      return aMath - bMath;
+    });
+  }, [subjects]);
+
+  const getTopicPermissions = useCallback(
+    (topic: TopicItem) => {
+      const sec = sections.find((s) => s.id === topic.section_id) || null;
+      const perms = access.filter((a) => {
+        if (a.topic_id && a.topic_id === topic.id) return true;
+        if (a.section_id && a.section_id === topic.section_id) return true;
+        if (a.subject_id && a.grade && sec) {
+          return a.subject_id === sec.subject_id && a.grade === sec.grade;
+        }
+        if (a.subject_id && !a.grade && sec) {
+          return a.subject_id === sec.subject_id;
+        }
+        if (a.grade && !a.subject_id && sec) {
+          return a.grade === sec.grade;
+        }
+        return false;
+      });
+      return {
+        canWith: perms.some((a) => a.allow_with),
+        canSolo: perms.some((a) => a.allow_solo),
+      };
+    },
+    [access, sections]
+  );
 
   useEffect(() => {
     fetch('/api/student/lessons', { credentials: 'same-origin' })
@@ -97,15 +142,18 @@ export default function StudentCoursesPage() {
         setTopics(loadedTopics);
         setAccess(data.access || []);
 
+        // Если предмет 1 — открываем его сразу; если 2+ — открываем первый (Математику)
         if (loadedSubjects.length > 0) {
-          const firstSubId = loadedSubjects[0].id;
-          setSelectedSubjectId(firstSubId);
-          const firstSecIds = new Set(
-            loadedSections.filter((s) => s.subject_id === firstSubId).map((s) => s.id)
+          const sorted = [...loadedSubjects].sort((a, b) =>
+            a.title_ru.toLowerCase().includes('матем') ? -1 : b.title_ru.toLowerCase().includes('матем') ? 1 : 0
           );
-          const firstTop = loadedTopics.find((t) => firstSecIds.has(t.section_id));
-          if (firstTop) setSelectedTopicId(firstTop.id);
-        } else if (loadedTopics.length > 0) {
+          setOpenSubjects({ [sorted[0].id]: true });
+        }
+        if (loadedSections.length > 0) {
+          setOpenSections({ [loadedSections[0].id]: true });
+        }
+        if (loadedTopics.length > 0) {
+          setOpenTopics({ [loadedTopics[0].id]: true });
           setSelectedTopicId(loadedTopics[0].id);
         }
       })
@@ -141,63 +189,77 @@ export default function StudentCoursesPage() {
     }
   }, [selectedTopicId, loadTopicData]);
 
-  const handleSelectSubject = (subId: string) => {
-    setSelectedSubjectId(subId);
-    const secIds = new Set(sections.filter((s) => s.subject_id === subId).map((s) => s.id));
-    const firstTopic = topics.find((t) => secIds.has(t.section_id));
-    setSelectedTopicId(firstTopic ? firstTopic.id : null);
-  };
-
-  const pickLang = (ru: string, kk: string, en: string) => {
-    if (lang === 'kk' && kk) return kk;
-    if (lang === 'en' && en) return en;
-    return ru || kk || en;
-  };
-
-  const visibleSections = selectedSubjectId
-    ? sections.filter((s) => s.subject_id === selectedSubjectId)
-    : sections;
-
   const selectedTopic = topics.find((t) => t.id === selectedTopicId) || null;
-  const selectedSection = selectedTopic
-    ? sections.find((s) => s.id === selectedTopic.section_id) || null
-    : null;
 
-  const topicPermissions = selectedTopic
-    ? access.filter((a) => {
-        if (a.topic_id && a.topic_id === selectedTopic.id) return true;
-        if (a.section_id && a.section_id === selectedTopic.section_id) return true;
-        if (a.subject_id && a.grade && selectedSection) {
-          return a.subject_id === selectedSection.subject_id && a.grade === selectedSection.grade;
-        }
-        if (a.subject_id && !a.grade && selectedSection) {
-          return a.subject_id === selectedSection.subject_id;
-        }
-        if (a.grade && !a.subject_id && selectedSection) {
-          return a.grade === selectedSection.grade;
-        }
-        return false;
-      })
-    : [];
+  const handleOpenTopicMode = (topicId: string, mode: 'with' | 'solo') => {
+    setSelectedTopicId(topicId);
+    setActiveMode(mode);
+  };
 
-  const canWith = topicPermissions.some((a) => a.allow_with);
-  const canSolo = topicPermissions.some((a) => a.allow_solo);
+  const renderWithBlock = (
+    title: string,
+    blockType: 'classwork' | 'test1' | 'test2' | 'homework'
+  ) => {
+    const blockTasks = tasks.filter((t) => t.mode === 'with' && t.block_type === blockType);
+    if (blockTasks.length === 0) return null;
 
-  useEffect(() => {
-    if (activeMode === 'with' && !canWith && canSolo) setActiveMode('solo');
-    if (activeMode === 'solo' && !canSolo && canWith) setActiveMode('with');
-  }, [activeMode, canWith, canSolo]);
+    return (
+      <div style={{ marginTop: 36 }}>
+        <h3
+          style={{
+            textAlign: 'center',
+            fontSize: 22,
+            fontWeight: 700,
+            color: '#0f172a',
+            margin: '0 0 18px',
+          }}
+        >
+          {title}
+        </h3>
 
-  const currentBlock = activeMode === 'with' ? withBlock : soloBlock;
-  const visibleTasks = tasks.filter((task) => {
-    if (task.mode !== activeMode) return false;
-    if (currentBlock === 'main') return false;
-    if (task.block_type !== currentBlock) return false;
-    if (activeMode === 'solo' && soloBlock === 'solo_test') {
-      return task.variant_number === soloVariant;
-    }
-    return true;
-  });
+        <div className="stepny-task-list">
+          {blockTasks.map((task, idx) => (
+            <div key={task.id} className="stepny-task-card">
+              <div className="stepny-task-card-top">
+                <span className="stepny-task-num">Задание #{idx + 1}</span>
+              </div>
+
+              {/* Увеличенный шрифт вопроса */}
+              <div
+                className="stepny-task-body"
+                style={{ fontSize: 18, lineHeight: 1.55, marginBottom: 14 }}
+              >
+                <MathRenderer
+                  text={pickLang(task.question_ru, task.question_kk, task.question_en)}
+                />
+              </div>
+
+              {/* Чистая доска на 1 страницу без названия */}
+              <InteractiveDesk
+                topicId={selectedTopic!.id}
+                taskId={task.id}
+                initialPages={boardsMap[task.id]}
+                maxPages={1}
+                height={340}
+              />
+
+              {/* Ответ в конце */}
+              <div style={{ maxWidth: 280, marginTop: 14 }}>
+                <input
+                  className="stepny-st-input"
+                  placeholder="Ваш ответ..."
+                  value={studentAnswers[task.id] || ''}
+                  onChange={(e) =>
+                    setStudentAnswers((prev) => ({ ...prev, [task.id]: e.target.value }))
+                  }
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
 
   if (loading) {
     return (
@@ -217,158 +279,198 @@ export default function StudentCoursesPage() {
     );
   }
 
+  const soloTasks = tasks.filter((task) => {
+    if (task.mode !== 'solo' || task.block_type !== soloBlock) return false;
+    if (soloBlock === 'solo_test') return task.variant_number === soloVariant;
+    return true;
+  });
+
   return (
     <section className="stepny-lessons-wrap">
+      {/* Шапка: только «Мои уроки» + кнопка полноэкранного режима */}
       <div className="stepny-lessons-head stepny-no-print">
-        <div>
-          <h1 className="stepny-lessons-title">Мои уроки</h1>
-          <p className="stepny-lessons-sub">
-            Доступные предметы, интерактивная доска и ваши конспекты
-          </p>
-        </div>
-
+        <h1 className="stepny-lessons-title">Мои уроки</h1>
         <button
           type="button"
-          className="stepny-btn-primary"
-          onClick={() => window.print()}
+          className="stepny-btn-outline"
+          onClick={() => setIsFullscreen((v) => !v)}
         >
-          Скачать весь урок (PDF)
+          {isFullscreen ? '☰ Показать меню' : '⛶ На весь экран'}
         </button>
       </div>
 
-      {/* Полоса открытых предметов */}
-      {subjects.length > 0 && (
-        <div className="stepny-grades-bar stepny-no-print">
-          {subjects.map((sub) => (
-            <button
-              key={sub.id}
-              type="button"
-              className={`stepny-grade-pill ${selectedSubjectId === sub.id ? 'is-active' : ''}`}
-              onClick={() => handleSelectSubject(sub.id)}
-            >
-              {pickLang(sub.title_ru, sub.title_kk, sub.title_en)}
-            </button>
-          ))}
-        </div>
-      )}
+      <div
+        className="stepny-lessons-layout"
+        style={isFullscreen ? { gridTemplateColumns: '1fr' } : undefined}
+      >
+        {/* Левое меню: Предметы -> Разделы -> Темы -> With / Solo */}
+        {!isFullscreen && (
+          <aside className="stepny-tree-panel stepny-no-print">
+            {sortedSubjects.map((sub) => {
+              const subSections = sections.filter((s) => s.subject_id === sub.id);
+              const isMulti = sortedSubjects.length >= 2;
+              const isSubOpen = isMulti ? !!openSubjects[sub.id] : true;
 
-      <div className="stepny-lessons-layout">
-        {/* Левое меню разделов и тем */}
-        <aside className="stepny-tree-panel stepny-no-print">
-          <h2 className="stepny-tree-title" style={{ marginBottom: 12 }}>
-            Открытые темы
-          </h2>
-          {visibleSections.map((sec) => {
-            const secTopics = topics.filter((t) => t.section_id === sec.id);
-            return (
-              <div key={sec.id} className="stepny-section-box">
-                <div className="stepny-section-name">
-                  {sec.grade} кл. • Раздел {sec.section_number}.{' '}
-                  {pickLang(sec.title_ru, sec.title_kk, sec.title_en)}
-                </div>
-                <div className="stepny-topics-list">
-                  {secTopics.map((top) => (
-                    <button
-                      key={top.id}
-                      type="button"
-                      className={`stepny-topic-item ${selectedTopicId === top.id ? 'is-active' : ''}`}
-                      onClick={() => setSelectedTopicId(top.id)}
-                    >
-                      <span className="stepny-topic-label">
-                        {top.topic_number}. {pickLang(top.title_ru, top.title_kk, top.title_en)}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </aside>
+              return (
+                <div key={sub.id} style={{ marginBottom: 14 }}>
+                  {/* Заголовок предмета */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      isMulti &&
+                      setOpenSubjects((prev) => ({ ...prev, [sub.id]: !prev[sub.id] }))
+                    }
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      background: 'none',
+                      border: 'none',
+                      padding: '6px 2px',
+                      fontSize: 17,
+                      fontWeight: 700,
+                      color: '#0f172a',
+                      cursor: isMulti ? 'pointer' : 'default',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <span>{pickLang(sub.title_ru, sub.title_kk, sub.title_en)}</span>
+                    {isMulti && <span style={{ fontSize: 12 }}>{isSubOpen ? '▼' : '▶'}</span>}
+                  </button>
 
-        {/* Рабочая область урока */}
+                  {isSubOpen &&
+                    subSections.map((sec) => {
+                      const secTopics = topics.filter((t) => t.section_id === sec.id);
+                      const isSecOpen = !!openSections[sec.id];
+
+                      return (
+                        <div key={sec.id} className="stepny-section-box" style={{ marginTop: 8 }}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOpenSections((prev) => ({ ...prev, [sec.id]: !prev[sec.id] }))
+                            }
+                            style={{
+                              width: '100%',
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              background: 'none',
+                              border: 'none',
+                              padding: 0,
+                              cursor: 'pointer',
+                              textAlign: 'left',
+                            }}
+                          >
+                            <span className="stepny-section-name">
+                              {sec.grade} кл. • Раздел {sec.section_number}.{' '}
+                              {pickLang(sec.title_ru, sec.title_kk, sec.title_en)}
+                            </span>
+                            <span style={{ fontSize: 11, color: '#64748b' }}>
+                              {isSecOpen ? '▼' : '▶'}
+                            </span>
+                          </button>
+
+                          {isSecOpen && (
+                            <div className="stepny-topics-list" style={{ marginTop: 8 }}>
+                              {secTopics.map((top) => {
+                                const isTopOpen = !!openTopics[top.id];
+                                const { canWith, canSolo } = getTopicPermissions(top);
+
+                                return (
+                                  <div key={top.id} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                                    <button
+                                      type="button"
+                                      className={`stepny-topic-item ${selectedTopicId === top.id ? 'is-active' : ''}`}
+                                      onClick={() =>
+                                        setOpenTopics((prev) => ({
+                                          ...prev,
+                                          [top.id]: !prev[top.id],
+                                        }))
+                                      }
+                                      style={{ justifyContent: 'space-between' }}
+                                    >
+                                      <span className="stepny-topic-label">
+                                        {top.topic_number}.{' '}
+                                        {pickLang(top.title_ru, top.title_kk, top.title_en)}
+                                      </span>
+                                      <span style={{ fontSize: 10 }}>{isTopOpen ? '▼' : '▶'}</span>
+                                    </button>
+
+                                    {isTopOpen && (
+                                      <div style={{ display: 'flex', gap: 6, paddingLeft: 10, paddingBottom: 4 }}>
+                                        {canWith && (
+                                          <button
+                                            type="button"
+                                            className="stepny-tiny-btn"
+                                            style={
+                                              selectedTopicId === top.id && activeMode === 'with'
+                                                ? { backgroundColor: '#171c2b', color: '#fff', borderColor: '#171c2b' }
+                                                : undefined
+                                            }
+                                            onClick={() => handleOpenTopicMode(top.id, 'with')}
+                                          >
+                                            With
+                                          </button>
+                                        )}
+                                        {canSolo && (
+                                          <button
+                                            type="button"
+                                            className="stepny-tiny-btn"
+                                            style={
+                                              selectedTopicId === top.id && activeMode === 'solo'
+                                                ? { backgroundColor: '#171c2b', color: '#fff', borderColor: '#171c2b' }
+                                                : undefined
+                                            }
+                                            onClick={() => handleOpenTopicMode(top.id, 'solo')}
+                                          >
+                                            Solo
+                                          </button>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                </div>
+              );
+            })}
+          </aside>
+        )}
+
+        {/* Рабочая область выбранной темы */}
         <div className="stepny-workspace">
           {selectedTopic && (
             <>
               <div className="stepny-topic-header">
-                <div>
-                  <h2 className="stepny-topic-title">
-                    Тема {selectedTopic.topic_number}:{' '}
-                    {pickLang(selectedTopic.title_ru, selectedTopic.title_kk, selectedTopic.title_en)}
-                  </h2>
-                </div>
-              </div>
-
-              <LessonNotes topicId={selectedTopic.id} />
-
-              <div className="stepny-mode-tabs stepny-no-print">
-                {canWith && (
-                  <button
-                    type="button"
-                    className={`stepny-mode-tab ${activeMode === 'with' ? 'is-active' : ''}`}
-                    onClick={() => setActiveMode('with')}
-                  >
-                    With (с тьютором)
-                  </button>
-                )}
-                {canSolo && (
-                  <button
-                    type="button"
-                    className={`stepny-mode-tab ${activeMode === 'solo' ? 'is-active' : ''}`}
-                    onClick={() => setActiveMode('solo')}
-                  >
-                    Solo (самостоятельно)
-                  </button>
-                )}
+                <h2 className="stepny-topic-title">
+                  Тема {selectedTopic.topic_number}:{' '}
+                  {pickLang(selectedTopic.title_ru, selectedTopic.title_kk, selectedTopic.title_en)}
+                </h2>
               </div>
 
               {activeMode === 'with' ? (
                 <>
-                  <div className="stepny-subtabs stepny-no-print">
-                    <button
-                      type="button"
-                      className={`stepny-subtab ${withBlock === 'main' ? 'is-active' : ''}`}
-                      onClick={() => setWithBlock('main')}
-                    >
-                      Главная доска
-                    </button>
-                    <button
-                      type="button"
-                      className={`stepny-subtab ${withBlock === 'classwork' ? 'is-active' : ''}`}
-                      onClick={() => setWithBlock('classwork')}
-                    >
-                      Classwork
-                    </button>
-                    <button
-                      type="button"
-                      className={`stepny-subtab ${withBlock === 'test1' ? 'is-active' : ''}`}
-                      onClick={() => setWithBlock('test1')}
-                    >
-                      Test 1
-                    </button>
-                    <button
-                      type="button"
-                      className={`stepny-subtab ${withBlock === 'test2' ? 'is-active' : ''}`}
-                      onClick={() => setWithBlock('test2')}
-                    >
-                      Test 2
-                    </button>
-                    <button
-                      type="button"
-                      className={`stepny-subtab ${withBlock === 'homework' ? 'is-active' : ''}`}
-                      onClick={() => setWithBlock('homework')}
-                    >
-                      Homework
-                    </button>
-                  </div>
+                  {/* Главная доска (без заголовка, чистая клетка, до 5 стр.) */}
+                  <InteractiveDesk
+                    topicId={selectedTopic.id}
+                    taskId={null}
+                    initialPages={boardsMap['main']}
+                    maxPages={5}
+                    height={460}
+                  />
 
-                  {withBlock === 'main' && (
-                    <InteractiveDesk
-                      topicId={selectedTopic.id}
-                      taskId={null}
-                      title="Главная доска объяснения темы"
-                      initialPages={boardsMap['main']}
-                    />
-                  )}
+                  {/* Последовательные блоки посередине */}
+                  {renderWithBlock('Classwork', 'classwork')}
+                  {renderWithBlock('Test #1', 'test1')}
+                  {renderWithBlock('Test #2', 'test2')}
+                  {renderWithBlock('Homework', 'homework')}
                 </>
               ) : (
                 <>
@@ -420,49 +522,66 @@ export default function StudentCoursesPage() {
                       </select>
                     </div>
                   )}
+
+                  <div className="stepny-task-list">
+                    {soloTasks.length === 0 ? (
+                      <div className="stepny-empty-box" style={{ padding: 24 }}>
+                        В этом разделе пока нет заданий
+                      </div>
+                    ) : (
+                      soloTasks.map((task, idx) => (
+                        <div key={task.id} className="stepny-task-card">
+                          <div className="stepny-task-card-top">
+                            <span className="stepny-task-num">Задание #{idx + 1}</span>
+                          </div>
+                          <div
+                            className="stepny-task-body"
+                            style={{ fontSize: 18, lineHeight: 1.55, marginBottom: 14 }}
+                          >
+                            <MathRenderer
+                              text={pickLang(task.question_ru, task.question_kk, task.question_en)}
+                            />
+                          </div>
+                          <InteractiveDesk
+                            topicId={selectedTopic.id}
+                            taskId={task.id}
+                            initialPages={boardsMap[task.id]}
+                            maxPages={1}
+                            height={340}
+                          />
+                          <div style={{ maxWidth: 280, marginTop: 14 }}>
+                            <input
+                              className="stepny-st-input"
+                              placeholder="Ваш ответ..."
+                              value={studentAnswers[task.id] || ''}
+                              onChange={(e) =>
+                                setStudentAnswers((prev) => ({
+                                  ...prev,
+                                  [task.id]: e.target.value,
+                                }))
+                              }
+                            />
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </>
               )}
 
-              {currentBlock !== 'main' && (
-                <div className="stepny-task-list">
-                  {visibleTasks.length === 0 ? (
-                    <div className="stepny-empty-box" style={{ padding: 24 }}>
-                      В этом разделе пока нет заданий
-                    </div>
-                  ) : (
-                    visibleTasks.map((task, idx) => (
-                      <div key={task.id} className="stepny-task-card">
-                        <div className="stepny-task-card-top">
-                          <span className="stepny-task-num">Задание #{idx + 1}</span>
-                        </div>
-                        <div className="stepny-task-body">
-                          <MathRenderer
-                            text={pickLang(task.question_ru, task.question_kk, task.question_en)}
-                          />
-                        </div>
+              {/* В конце: Загрузить конспект */}
+              <LessonNotes topicId={selectedTopic.id} />
 
-                        <div style={{ maxWidth: 260, marginBottom: 10 }}>
-                          <input
-                            className="stepny-st-input"
-                            placeholder="Ваш ответ..."
-                            value={studentAnswers[task.id] || ''}
-                            onChange={(e) =>
-                              setStudentAnswers((prev) => ({ ...prev, [task.id]: e.target.value }))
-                            }
-                          />
-                        </div>
-
-                        <InteractiveDesk
-                          topicId={selectedTopic.id}
-                          taskId={task.id}
-                          title={`Доска задания #${idx + 1}`}
-                          initialPages={boardsMap[task.id]}
-                        />
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
+              {/* И в самом конце: Скачать всю тему в PDF */}
+              <div className="stepny-no-print" style={{ marginTop: 20, display: 'flex', justifyContent: 'center' }}>
+                <button
+                  type="button"
+                  className="stepny-btn-primary"
+                  onClick={() => window.print()}
+                >
+                  Скачать всю тему в PDF
+                </button>
+              </div>
             </>
           )}
         </div>
