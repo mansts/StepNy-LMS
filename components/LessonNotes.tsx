@@ -1,204 +1,186 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
-import '@/styles/stepny-desk.css';
+import React, { useState, useEffect, useCallback } from 'react';
 
-const MAX_IMAGES = 5;
-
-function compressNoteImage(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Ошибка чтения файла'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Ошибка загрузки изображения'));
-      img.onload = () => {
-        const maxDim = 960;
-        let w = img.width;
-        let h = img.height;
-        if (w > maxDim || h > maxDim) {
-          if (w > h) {
-            h = Math.round((h * maxDim) / w);
-            w = maxDim;
-          } else {
-            w = Math.round((w * maxDim) / h);
-            h = maxDim;
-          }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(String(reader.result));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.72));
-      };
-      img.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
-  });
+interface NoteItem {
+  id: string;
+  image_url: string;
+  file_name?: string;
 }
 
-export function LessonNotes({
-  topicId,
-  studentId,
-  readOnly = false,
-}: {
-  topicId: string;
-  studentId?: string;
-  readOnly?: boolean;
-}) {
-  const [content, setContent] = useState('');
-  const [images, setImages] = useState<string[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState('');
-  const fileRef = useRef<HTMLInputElement | null>(null);
+const MAX_PHOTOS = 10;
+const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5 МБ
+
+export function LessonNotes({ topicId }: { topicId: string }) {
+  const [notes, setNotes] = useState<NoteItem[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+
+  const loadNotes = useCallback(async () => {
+    const res = await fetch(`/api/lessons/notes?topic_id=${topicId}`, {
+      credentials: 'same-origin',
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setNotes(data.notes || []);
+    }
+  }, [topicId]);
 
   useEffect(() => {
-    let active = true;
-    const qs = new URLSearchParams({ topic_id: topicId });
-    if (studentId) qs.set('student_id', studentId);
+    loadNotes();
+  }, [loadNotes]);
 
-    fetch(`/api/lessons/notes?${qs.toString()}`, { credentials: 'same-origin' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!active || !data?.note) return;
-        setContent(data.note.content || '');
-        setImages(Array.isArray(data.note.images_json) ? data.note.images_json : []);
-      })
-      .catch(() => {});
-
-    return () => {
-      active = false;
-    };
-  }, [topicId, studentId]);
-
-  const handleSave = async (nextContent = content, nextImages = images) => {
-    setSaving(true);
-    setStatus('');
-    try {
-      const res = await fetch('/api/lessons/notes', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          topic_id: topicId,
-          student_id: studentId,
-          content: nextContent,
-          images: nextImages,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setStatus(data.error || 'Ошибка сохранения');
-      } else {
-        setStatus('Конспект сохранён');
-        setTimeout(() => setStatus(''), 2000);
-      }
-    } catch {
-      setStatus('Ошибка сети');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleFileAdd = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setError('');
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!file) return;
+    if (!files.length) return;
 
-    if (images.length >= MAX_IMAGES) {
-      setStatus(`Достигнут лимит: максимум ${MAX_IMAGES} фото в конспекте`);
+    if (notes.length + files.length > MAX_PHOTOS) {
+      setError(`Можно загрузить максимум ${MAX_PHOTOS} фотографий (сейчас: ${notes.length}).`);
       return;
     }
 
+    for (const file of files) {
+      if (!file.type.startsWith('image/')) {
+        setError('Разрешены только фотографии (JPG, PNG, WebP).');
+        return;
+      }
+      if (file.size >= MAX_SIZE_BYTES) {
+        setError(`Файл «${file.name}» превышает 5 МБ.`);
+        return;
+      }
+    }
+
+    setUploading(true);
     try {
-      const compressed = await compressNoteImage(file);
-      const next = [...images, compressed];
-      setImages(next);
-      await handleSave(content, next);
+      for (const file of files) {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(new Error('Ошибка чтения файла'));
+          reader.readAsDataURL(file);
+        });
+
+        await fetch('/api/lessons/notes', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            topic_id: topicId,
+            image_url: dataUrl,
+            file_name: file.name,
+          }),
+        });
+      }
+      await loadNotes();
     } catch {
-      setStatus('Не удалось обработать изображение');
+      setError('Не удалось загрузить фотографию.');
+    } finally {
+      setUploading(false);
     }
   };
 
-  const handleRemoveImage = async (idx: number) => {
-    const next = images.filter((_, i) => i !== idx);
-    setImages(next);
-    await handleSave(content, next);
+  const handleDelete = async (id: string) => {
+    const res = await fetch(`/api/lessons/notes?id=${id}`, {
+      method: 'DELETE',
+      credentials: 'same-origin',
+    });
+    if (res.ok) await loadNotes();
   };
 
   return (
-    <div className="stepny-notes-card">
-      <div className="stepny-notes-head-row">
+    <div
+      style={{
+        marginTop: 32,
+        padding: 20,
+        borderRadius: 18,
+        border: '1px solid rgba(15, 23, 42, 0.1)',
+        backgroundColor: '#f8fafc',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 10,
+          marginBottom: 12,
+        }}
+      >
         <div>
-          <strong style={{ fontSize: 16, color: '#0f172a' }}>Конспект по теме</strong>
-          <div style={{ fontSize: 12.5, color: '#64748b' }}>
-            Фото: {images.length} / {MAX_IMAGES} (автосжатие)
+          <strong style={{ fontSize: 16, color: '#0f172a' }}>Загрузить конспект</strong>
+          <div style={{ fontSize: 13, color: '#64748b' }}>
+            До 10 фотографий (только фото), каждая менее 5 МБ • Загружено: {notes.length}/10
           </div>
         </div>
 
-        {!readOnly && (
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {notes.length < MAX_PHOTOS && (
+          <label className="stepny-btn-outline stepny-no-print" style={{ cursor: 'pointer' }}>
+            {uploading ? 'Загрузка...' : '+ Выбрать фото'}
             <input
-              ref={fileRef}
               type="file"
               accept="image/*"
+              multiple
+              disabled={uploading}
+              onChange={handleFileChange}
               style={{ display: 'none' }}
-              onChange={handleFileAdd}
             />
-            <button
-              type="button"
-              className="stepny-sm-btn"
-              disabled={images.length >= MAX_IMAGES}
-              onClick={() => fileRef.current?.click()}
-            >
-              + Фото ({images.length}/{MAX_IMAGES})
-            </button>
-            <button
-              type="button"
-              className="stepny-sm-btn is-primary"
-              disabled={saving}
-              onClick={() => handleSave()}
-            >
-              {saving ? 'Сохранение...' : 'Сохранить конспект'}
-            </button>
-          </div>
+          </label>
         )}
       </div>
 
-      <textarea
-        className="stepny-textarea"
-        readOnly={readOnly}
-        placeholder="Записывайте сюда важные формулы, правила и заметки по уроку..."
-        value={content}
-        onChange={(e) => setContent(e.target.value)}
-      />
-
-      {status && (
-        <div style={{ marginTop: 8, fontSize: 13, fontWeight: 600, color: '#171c2b' }}>
-          {status}
+      {error && (
+        <div style={{ color: '#dc2626', fontSize: 13.5, marginBottom: 10, fontWeight: 500 }}>
+          {error}
         </div>
       )}
 
-      {images.length > 0 && (
-        <div className="stepny-notes-gallery">
-          {images.map((src, idx) => (
-            <div key={idx} className="stepny-note-img-item">
-              <img src={src} alt={`Конспект ${idx + 1}`} />
-              {!readOnly && (
-                <button
-                  type="button"
-                  className="stepny-note-img-del"
-                  onClick={() => handleRemoveImage(idx)}
-                  title="Удалить фото"
-                >
-                  ×
-                </button>
-              )}
+      {notes.length > 0 && (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
+            gap: 10,
+          }}
+        >
+          {notes.map((n) => (
+            <div
+              key={n.id}
+              style={{
+                position: 'relative',
+                borderRadius: 12,
+                overflow: 'hidden',
+                border: '1px solid rgba(15,23,42,0.1)',
+                backgroundColor: '#fff',
+              }}
+            >
+              <img
+                src={n.image_url}
+                alt={n.file_name || 'Конспект'}
+                style={{ width: '100%', height: 110, objectFit: 'cover', display: 'block' }}
+              />
+              <button
+                type="button"
+                className="stepny-no-print"
+                onClick={() => handleDelete(n.id)}
+                style={{
+                  position: 'absolute',
+                  top: 6,
+                  right: 6,
+                  width: 24,
+                  height: 24,
+                  borderRadius: 999,
+                  border: 'none',
+                  backgroundColor: 'rgba(15,23,42,0.75)',
+                  color: '#fff',
+                  cursor: 'pointer',
+                  fontSize: 14,
+                }}
+              >
+                ×
+              </button>
             </div>
           ))}
         </div>
