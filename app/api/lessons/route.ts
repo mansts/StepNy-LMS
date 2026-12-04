@@ -16,10 +16,10 @@ export async function GET(request: NextRequest) {
   try {
     const supabase = getSupabaseAdmin();
     const { searchParams } = new URL(request.url);
+    const subjectId = searchParams.get('subject_id');
     const gradeParam = searchParams.get('grade');
     const topicId = searchParams.get('topic_id');
 
-    // Если запросили задания конкретной темы
     if (topicId) {
       const { data: tasks, error } = await supabase
         .from('lesson_tasks')
@@ -33,18 +33,24 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ tasks: tasks ?? [] });
     }
 
-    // Загружаем разделы (по классу или все), темы и доступы
     let secQuery = supabase
       .from('lesson_sections')
       .select('*')
       .order('grade', { ascending: true })
       .order('section_number', { ascending: true });
 
+    if (subjectId) {
+      secQuery = secQuery.eq('subject_id', subjectId);
+    }
     if (gradeParam) {
       secQuery = secQuery.eq('grade', Number(gradeParam));
     }
 
-    const [secRes, topRes, accRes] = await Promise.all([
+    const [subRes, secRes, topRes, accRes] = await Promise.all([
+      supabase
+        .from('lesson_subjects')
+        .select('*')
+        .order('created_at', { ascending: true }),
       secQuery,
       supabase
         .from('lesson_topics')
@@ -53,11 +59,13 @@ export async function GET(request: NextRequest) {
       supabase.from('lesson_access').select('*'),
     ]);
 
+    if (subRes.error) return NextResponse.json({ error: subRes.error.message }, { status: 500 });
     if (secRes.error) return NextResponse.json({ error: secRes.error.message }, { status: 500 });
     if (topRes.error) return NextResponse.json({ error: topRes.error.message }, { status: 500 });
     if (accRes.error) return NextResponse.json({ error: accRes.error.message }, { status: 500 });
 
     return NextResponse.json({
+      subjects: subRes.data ?? [],
       sections: secRes.data ?? [],
       topics: topRes.data ?? [],
       access: accRes.data ?? [],
@@ -80,20 +88,43 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const entity = String(body.entity || '');
 
+    if (entity === 'subject') {
+      const title_ru = String(body.title_ru || '').trim();
+      const title_kk = String(body.title_kk || '').trim();
+      const title_en = String(body.title_en || '').trim();
+
+      if (!title_ru) {
+        return NextResponse.json({ error: 'Введите название предмета' }, { status: 400 });
+      }
+
+      const { data, error } = await supabase
+        .from('lesson_subjects')
+        .insert({ title_ru, title_kk, title_en })
+        .select()
+        .single();
+
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ subject: data }, { status: 201 });
+    }
+
     if (entity === 'section') {
+      const subject_id = String(body.subject_id || '');
       const grade = Number(body.grade);
       const section_number = Number(body.section_number || 1);
       const title_ru = String(body.title_ru || '').trim();
       const title_kk = String(body.title_kk || '').trim();
       const title_en = String(body.title_en || '').trim();
 
-      if (!grade || grade < 1 || grade > 12 || !title_ru) {
-        return NextResponse.json({ error: 'Укажите класс (1–12) и название раздела' }, { status: 400 });
+      if (!subject_id || !grade || grade < 1 || grade > 12 || !title_ru) {
+        return NextResponse.json(
+          { error: 'Выберите предмет, класс (1–12) и название раздела' },
+          { status: 400 }
+        );
       }
 
       const { data, error } = await supabase
         .from('lesson_sections')
-        .insert({ grade, section_number, title_ru, title_kk, title_en })
+        .insert({ subject_id, grade, section_number, title_ru, title_kk, title_en })
         .select()
         .single();
 
@@ -160,6 +191,7 @@ export async function POST(request: NextRequest) {
 
     if (entity === 'access') {
       const student_id = String(body.student_id || '');
+      const subject_id = body.subject_id || null;
       const grade = body.grade ? Number(body.grade) : null;
       const section_id = body.section_id || null;
       const topic_id = body.topic_id || null;
@@ -172,7 +204,7 @@ export async function POST(request: NextRequest) {
 
       const { data, error } = await supabase
         .from('lesson_access')
-        .insert({ student_id, grade, section_id, topic_id, allow_with, allow_solo })
+        .insert({ student_id, subject_id, grade, section_id, topic_id, allow_with, allow_solo })
         .select()
         .single();
 
@@ -203,6 +235,7 @@ export async function PATCH(request: NextRequest) {
     if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
 
     const tableMap: Record<string, string> = {
+      subject: 'lesson_subjects',
       section: 'lesson_sections',
       topic: 'lesson_topics',
       task: 'lesson_tasks',
@@ -242,6 +275,7 @@ export async function DELETE(request: NextRequest) {
     const id = String(searchParams.get('id') || '');
 
     const tableMap: Record<string, string> = {
+      subject: 'lesson_subjects',
       section: 'lesson_sections',
       topic: 'lesson_topics',
       task: 'lesson_tasks',
