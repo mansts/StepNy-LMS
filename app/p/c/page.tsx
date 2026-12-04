@@ -9,8 +9,16 @@ import { MathRenderer } from '@/components/MathRenderer';
 import { InteractiveDesk, type DeskStroke } from '@/components/InteractiveDesk';
 import { LessonNotes } from '@/components/LessonNotes';
 
+interface SubjectItem {
+  id: string;
+  title_ru: string;
+  title_kk: string;
+  title_en: string;
+}
+
 interface SectionItem {
   id: string;
+  subject_id?: string | null;
   grade: number;
   section_number: number;
   title_ru: string;
@@ -41,6 +49,7 @@ interface TaskItem {
 }
 
 interface AccessItem {
+  subject_id?: string | null;
   grade: number | null;
   section_id: string | null;
   topic_id: string | null;
@@ -57,6 +66,8 @@ interface BoardRow {
 export default function StudentCoursesPage() {
   const { lang } = useLanguage();
 
+  const [subjects, setSubjects] = useState<SubjectItem[]>([]);
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string>('');
   const [sections, setSections] = useState<SectionItem[]>([]);
   const [topics, setTopics] = useState<TopicItem[]>([]);
   const [access, setAccess] = useState<AccessItem[]>([]);
@@ -77,11 +88,25 @@ export default function StudentCoursesPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!data) return;
-        setSections(data.sections || []);
-        setTopics(data.topics || []);
+        const loadedSubjects: SubjectItem[] = data.subjects || [];
+        const loadedSections: SectionItem[] = data.sections || [];
+        const loadedTopics: TopicItem[] = data.topics || [];
+
+        setSubjects(loadedSubjects);
+        setSections(loadedSections);
+        setTopics(loadedTopics);
         setAccess(data.access || []);
-        if (data.topics?.length > 0) {
-          setSelectedTopicId(data.topics[0].id);
+
+        if (loadedSubjects.length > 0) {
+          const firstSubId = loadedSubjects[0].id;
+          setSelectedSubjectId(firstSubId);
+          const firstSecIds = new Set(
+            loadedSections.filter((s) => s.subject_id === firstSubId).map((s) => s.id)
+          );
+          const firstTop = loadedTopics.find((t) => firstSecIds.has(t.section_id));
+          if (firstTop) setSelectedTopicId(firstTop.id);
+        } else if (loadedTopics.length > 0) {
+          setSelectedTopicId(loadedTopics[0].id);
         }
       })
       .finally(() => setLoading(false));
@@ -116,25 +141,43 @@ export default function StudentCoursesPage() {
     }
   }, [selectedTopicId, loadTopicData]);
 
+  const handleSelectSubject = (subId: string) => {
+    setSelectedSubjectId(subId);
+    const secIds = new Set(sections.filter((s) => s.subject_id === subId).map((s) => s.id));
+    const firstTopic = topics.find((t) => secIds.has(t.section_id));
+    setSelectedTopicId(firstTopic ? firstTopic.id : null);
+  };
+
   const pickLang = (ru: string, kk: string, en: string) => {
     if (lang === 'kk' && kk) return kk;
     if (lang === 'en' && en) return en;
     return ru || kk || en;
   };
 
+  const visibleSections = selectedSubjectId
+    ? sections.filter((s) => s.subject_id === selectedSubjectId)
+    : sections;
+
   const selectedTopic = topics.find((t) => t.id === selectedTopicId) || null;
   const selectedSection = selectedTopic
     ? sections.find((s) => s.id === selectedTopic.section_id) || null
     : null;
 
-  // Проверяем, какие режимы открыты для выбранной темы
   const topicPermissions = selectedTopic
-    ? access.filter(
-        (a) =>
-          (a.topic_id && a.topic_id === selectedTopic.id) ||
-          (a.section_id && a.section_id === selectedTopic.section_id) ||
-          (a.grade && selectedSection && a.grade === selectedSection.grade)
-      )
+    ? access.filter((a) => {
+        if (a.topic_id && a.topic_id === selectedTopic.id) return true;
+        if (a.section_id && a.section_id === selectedTopic.section_id) return true;
+        if (a.subject_id && a.grade && selectedSection) {
+          return a.subject_id === selectedSection.subject_id && a.grade === selectedSection.grade;
+        }
+        if (a.subject_id && !a.grade && selectedSection) {
+          return a.subject_id === selectedSection.subject_id;
+        }
+        if (a.grade && !a.subject_id && selectedSection) {
+          return a.grade === selectedSection.grade;
+        }
+        return false;
+      })
     : [];
 
   const canWith = topicPermissions.some((a) => a.allow_with);
@@ -168,7 +211,7 @@ export default function StudentCoursesPage() {
     return (
       <section className="stepny-lessons-wrap">
         <div className="stepny-empty-box">
-          У вас пока нет открытых уроков. Попросите тьютора открыть доступ к вашему классу или теме.
+          У вас пока нет открытых уроков. Попросите тьютора открыть доступ к вашему предмету или теме.
         </div>
       </section>
     );
@@ -180,7 +223,7 @@ export default function StudentCoursesPage() {
         <div>
           <h1 className="stepny-lessons-title">Мои уроки</h1>
           <p className="stepny-lessons-sub">
-            Доступные разделы, интерактивная доска и ваши конспекты
+            Доступные предметы, интерактивная доска и ваши конспекты
           </p>
         </div>
 
@@ -193,13 +236,29 @@ export default function StudentCoursesPage() {
         </button>
       </div>
 
+      {/* Полоса открытых предметов */}
+      {subjects.length > 0 && (
+        <div className="stepny-grades-bar stepny-no-print">
+          {subjects.map((sub) => (
+            <button
+              key={sub.id}
+              type="button"
+              className={`stepny-grade-pill ${selectedSubjectId === sub.id ? 'is-active' : ''}`}
+              onClick={() => handleSelectSubject(sub.id)}
+            >
+              {pickLang(sub.title_ru, sub.title_kk, sub.title_en)}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="stepny-lessons-layout">
-        {/* Левое меню доступных разделов и тем */}
+        {/* Левое меню разделов и тем */}
         <aside className="stepny-tree-panel stepny-no-print">
           <h2 className="stepny-tree-title" style={{ marginBottom: 12 }}>
             Открытые темы
           </h2>
-          {sections.map((sec) => {
+          {visibleSections.map((sec) => {
             const secTopics = topics.filter((t) => t.section_id === sec.id);
             return (
               <div key={sec.id} className="stepny-section-box">
@@ -239,10 +298,8 @@ export default function StudentCoursesPage() {
                 </div>
               </div>
 
-              {/* Конспект ученика сверху */}
               <LessonNotes topicId={selectedTopic.id} />
 
-              {/* Переключатель режимов With / Solo */}
               <div className="stepny-mode-tabs stepny-no-print">
                 {canWith && (
                   <button
@@ -366,7 +423,6 @@ export default function StudentCoursesPage() {
                 </>
               )}
 
-              {/* Задания + интерактивная доска под каждым */}
               {currentBlock !== 'main' && (
                 <div className="stepny-task-list">
                   {visibleTasks.length === 0 ? (
