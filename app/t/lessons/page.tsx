@@ -7,8 +7,16 @@ import '@/styles/stepny-students.css';
 import '@/styles/stepny-lessons.css';
 import { MathRenderer, MATH_TOOLBAR_BUTTONS } from '@/components/MathRenderer';
 
+interface SubjectItem {
+  id: string;
+  title_ru: string;
+  title_kk: string;
+  title_en: string;
+}
+
 interface SectionItem {
   id: string;
+  subject_id?: string | null;
   grade: number;
   section_number: number;
   title_ru: string;
@@ -42,6 +50,7 @@ interface TaskItem {
 interface AccessItem {
   id: string;
   student_id: string;
+  subject_id?: string | null;
   grade: number | null;
   section_id: string | null;
   topic_id: string | null;
@@ -60,6 +69,8 @@ interface StudentShort {
 const GRADES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 export default function TutorLessonsPage() {
+  const [subjects, setSubjects] = useState<SubjectItem[]>([]);
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string>('');
   const [selectedGrade, setSelectedGrade] = useState<number>(7);
   const [sections, setSections] = useState<SectionItem[]>([]);
   const [topics, setTopics] = useState<TopicItem[]>([]);
@@ -78,7 +89,7 @@ export default function TutorLessonsPage() {
   const [soloBlock, setSoloBlock] = useState<'classwork' | 'solo_test'>('classwork');
   const [soloVariant, setSoloVariant] = useState<number>(1);
 
-  // Редактор нового / редактируемого задания
+  // Редактор задания
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [qRu, setQRu] = useState('');
   const [qKk, setQKk] = useState('');
@@ -87,6 +98,11 @@ export default function TutorLessonsPage() {
   const [translating, setTranslating] = useState(false);
   const [savingTask, setSavingTask] = useState(false);
   const questionInputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // Модалка предмета
+  const [subModal, setSubModal] = useState(false);
+  const [editSubId, setEditSubId] = useState<string | null>(null);
+  const [subForm, setSubForm] = useState({ title_ru: '', title_kk: '', title_en: '' });
 
   // Модалка раздела
   const [secModal, setSecModal] = useState(false);
@@ -108,7 +124,7 @@ export default function TutorLessonsPage() {
   // Модалка доступа учеников
   const [accessModal, setAccessModal] = useState(false);
   const [accStudentId, setAccStudentId] = useState('');
-  const [accScope, setAccScope] = useState<'grade' | 'section' | 'topic'>('grade');
+  const [accScope, setAccScope] = useState<'subject' | 'grade' | 'section' | 'topic'>('grade');
   const [accSectionId, setAccSectionId] = useState('');
   const [accTopicId, setAccTopicId] = useState('');
   const [accWith, setAccWith] = useState(true);
@@ -119,15 +135,25 @@ export default function TutorLessonsPage() {
   const loadStructure = useCallback(async () => {
     setLoadingTree(true);
     try {
+      const qs = new URLSearchParams({ grade: String(selectedGrade) });
+      if (selectedSubjectId) qs.set('subject_id', selectedSubjectId);
+
       const [lessRes, stRes] = await Promise.all([
-        fetch(`/api/lessons?grade=${selectedGrade}`, { credentials: 'same-origin' }),
+        fetch(`/api/lessons?${qs.toString()}`, { credentials: 'same-origin' }),
         fetch('/api/students', { credentials: 'same-origin' }),
       ]);
+
       if (lessRes.ok) {
         const data = await lessRes.json();
+        const loadedSubjects: SubjectItem[] = data.subjects || [];
+        setSubjects(loadedSubjects);
         setSections(data.sections || []);
         setTopics(data.topics || []);
         setAccessList(data.access || []);
+
+        if (!selectedSubjectId && loadedSubjects.length > 0) {
+          setSelectedSubjectId(loadedSubjects[0].id);
+        }
       }
       if (stRes.ok) {
         const stData = await stRes.json();
@@ -136,7 +162,7 @@ export default function TutorLessonsPage() {
     } finally {
       setLoadingTree(false);
     }
-  }, [selectedGrade]);
+  }, [selectedGrade, selectedSubjectId]);
 
   useEffect(() => {
     setSelectedTopicId(null);
@@ -164,6 +190,11 @@ export default function TutorLessonsPage() {
     }
   }, [selectedTopicId, loadTasks]);
 
+  const currentSubject = subjects.find((s) => s.id === selectedSubjectId) || null;
+  const visibleSections = selectedSubjectId
+    ? sections.filter((s) => s.subject_id === selectedSubjectId)
+    : sections;
+
   const selectedTopic = topics.find((t) => t.id === selectedTopicId) || null;
   const currentBlockType = activeMode === 'with' ? withBlock : soloBlock;
 
@@ -179,7 +210,7 @@ export default function TutorLessonsPage() {
   const countByBlock = (mode: 'with' | 'solo', block: TaskItem['block_type']) =>
     tasks.filter((t) => t.mode === mode && t.block_type === block).length;
 
-  // Вставка математического символа в курсор
+  // Вставка математического символа
   const insertMathSnippet = (snippet: string) => {
     const el = questionInputRef.current;
     if (!el) {
@@ -198,7 +229,7 @@ export default function TutorLessonsPage() {
     }, 0);
   };
 
-  // Автоперевод RU -> KZ + EN (или с любого заполненного языка)
+  // Автоперевод RU / KZ / EN
   const handleAutoTranslate = async () => {
     const from: 'ru' | 'kk' | 'en' = qRu.trim() ? 'ru' : qKk.trim() ? 'kk' : 'en';
     const sourceText = from === 'ru' ? qRu : from === 'kk' ? qKk : qEn;
@@ -283,11 +314,67 @@ export default function TutorLessonsPage() {
     }
   };
 
+  // CRUD Предмета
+  const openAddSubject = () => {
+    setEditSubId(null);
+    setSubForm({ title_ru: '', title_kk: '', title_en: '' });
+    setSubModal(true);
+  };
+
+  const openEditSubject = (sub: SubjectItem) => {
+    setEditSubId(sub.id);
+    setSubForm({ title_ru: sub.title_ru, title_kk: sub.title_kk, title_en: sub.title_en });
+    setSubModal(true);
+  };
+
+  const handleSaveSubject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch('/api/lessons', {
+      method: editSubId ? 'PATCH' : 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(
+        editSubId
+          ? { entity: 'subject', id: editSubId, ...subForm }
+          : { entity: 'subject', ...subForm }
+      ),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setSubModal(false);
+      if (!editSubId && data.subject?.id) {
+        setSelectedSubjectId(data.subject.id);
+      } else {
+        await loadStructure();
+      }
+    }
+  };
+
+  const handleDeleteSubject = async (id: string) => {
+    if (!window.confirm('Удалить этот предмет вместе со всеми его разделами и темами?')) return;
+    const res = await fetch(`/api/lessons?entity=subject&id=${id}`, {
+      method: 'DELETE',
+      credentials: 'same-origin',
+    });
+    if (res.ok) {
+      if (selectedSubjectId === id) {
+        const rest = subjects.filter((s) => s.id !== id);
+        setSelectedSubjectId(rest[0]?.id || '');
+      } else {
+        await loadStructure();
+      }
+    }
+  };
+
   // CRUD Раздела
   const openAddSection = () => {
+    if (!selectedSubjectId) {
+      openAddSubject();
+      return;
+    }
     setEditSecId(null);
     setSecForm({
-      section_number: sections.length + 1,
+      section_number: visibleSections.length + 1,
       title_ru: '',
       title_kk: '',
       title_en: '',
@@ -315,7 +402,7 @@ export default function TutorLessonsPage() {
       body: JSON.stringify(
         editSecId
           ? { entity: 'section', id: editSecId, ...secForm }
-          : { entity: 'section', grade: selectedGrade, ...secForm }
+          : { entity: 'section', subject_id: selectedSubjectId, grade: selectedGrade, ...secForm }
       ),
     });
     if (res.ok) {
@@ -402,6 +489,7 @@ export default function TutorLessonsPage() {
     const payload = {
       entity: 'access',
       student_id: accStudentId,
+      subject_id: accScope === 'subject' || accScope === 'grade' ? selectedSubjectId || null : null,
       grade: accScope === 'grade' ? selectedGrade : null,
       section_id: accScope === 'section' ? accSectionId || null : null,
       topic_id: accScope === 'topic' ? accTopicId || null : null,
@@ -433,7 +521,7 @@ export default function TutorLessonsPage() {
     }
   };
 
-  const filteredSections = sections.filter((sec) => {
+  const filteredSections = visibleSections.filter((sec) => {
     const q = treeSearch.trim().toLowerCase();
     if (!q) return true;
     if (sec.title_ru.toLowerCase().includes(q)) return true;
@@ -442,6 +530,8 @@ export default function TutorLessonsPage() {
     );
   });
 
+  const visibleSectionIds = new Set(visibleSections.map((s) => s.id));
+  const currentGradeTopics = topics.filter((t) => visibleSectionIds.has(t.section_id));
   const studentAccessItems = accessList.filter((a) => a.student_id === accStudentId);
 
   return (
@@ -452,13 +542,16 @@ export default function TutorLessonsPage() {
 
       <div className="stepny-lessons-head">
         <div>
-          <h1 className="stepny-lessons-title">Уроки (Классы 1–12)</h1>
+          <h1 className="stepny-lessons-title">Уроки</h1>
           <p className="stepny-lessons-sub">
-            Разделы, темы, режимы With и Solo, редактор формул, автоперевод и доступ учеников
+            Предметы, классы 1–12, разделы, темы, режимы With / Solo и доступ учеников
           </p>
         </div>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <Link href="/t/lessons/review" className="stepny-btn-outline" style={{ textDecoration: 'none' }}>
+            Доски учеников
+          </Link>
           <button
             type="button"
             className="stepny-btn-outline"
@@ -467,12 +560,52 @@ export default function TutorLessonsPage() {
               setAccessModal(true);
             }}
           >
-            Доступ учеников ({accessList.length})
+            Доступ ({accessList.length})
           </button>
           <button type="button" className="stepny-btn-primary" onClick={openAddSection}>
-            + Создать раздел ({selectedGrade} кл.)
+            + Раздел ({selectedGrade} кл.)
           </button>
         </div>
+      </div>
+
+      {/* Выбор предмета + добавление новых предметов */}
+      <div className="stepny-grades-bar" style={{ alignItems: 'center', marginBottom: 12 }}>
+        {subjects.map((sub) => (
+          <div key={sub.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+            <button
+              type="button"
+              className={`stepny-grade-pill ${selectedSubjectId === sub.id ? 'is-active' : ''}`}
+              onClick={() => setSelectedSubjectId(sub.id)}
+            >
+              {sub.title_ru}
+            </button>
+            {selectedSubjectId === sub.id && (
+              <>
+                <button
+                  type="button"
+                  className="stepny-tiny-btn"
+                  title="Изменить предмет"
+                  onClick={() => openEditSubject(sub)}
+                >
+                  ✎
+                </button>
+                {subjects.length > 1 && (
+                  <button
+                    type="button"
+                    className="stepny-tiny-btn is-danger"
+                    title="Удалить предмет"
+                    onClick={() => handleDeleteSubject(sub.id)}
+                  >
+                    ×
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        ))}
+        <button type="button" className="stepny-grade-pill" onClick={openAddSubject}>
+          + Добавить предмет
+        </button>
       </div>
 
       {/* Выбор класса 1–12 */}
@@ -493,7 +626,10 @@ export default function TutorLessonsPage() {
         {/* Левая колонка: дерево разделов и тем */}
         <aside className="stepny-tree-panel">
           <div className="stepny-tree-head">
-            <h2 className="stepny-tree-title">{selectedGrade} класс — Разделы</h2>
+            <h2 className="stepny-tree-title">
+              {currentSubject ? `${currentSubject.title_ru} • ` : ''}
+              {selectedGrade} кл.
+            </h2>
             <button type="button" className="stepny-tiny-btn" onClick={openAddSection}>
               + Раздел
             </button>
@@ -511,7 +647,7 @@ export default function TutorLessonsPage() {
             <div className="stepny-empty-box" style={{ padding: 24 }}>Загрузка...</div>
           ) : filteredSections.length === 0 ? (
             <div className="stepny-empty-box" style={{ padding: 24 }}>
-              В {selectedGrade} классе пока нет разделов
+              В предмете «{currentSubject?.title_ru || '—'}» ({selectedGrade} класс) пока нет разделов
             </div>
           ) : (
             filteredSections.map((sec) => {
@@ -600,7 +736,7 @@ export default function TutorLessonsPage() {
         <div className="stepny-workspace">
           {!selectedTopic ? (
             <div className="stepny-empty-box">
-              Выберите тему слева (или создайте раздел и тему), чтобы наполнить задания для{' '}
+              Выберите тему слева (или создайте предмет, раздел и тему), чтобы наполнить задания для{' '}
               <strong>With</strong> и <strong>Solo</strong>.
             </div>
           ) : (
@@ -611,7 +747,7 @@ export default function TutorLessonsPage() {
                     Тема {selectedTopic.topic_number}: {selectedTopic.title_ru}
                   </h2>
                   <div style={{ fontSize: 13, color: '#64748b' }}>
-                    {selectedGrade} класс • Режимы With и Solo наполняются отдельно
+                    {currentSubject?.title_ru} • {selectedGrade} класс • Режимы With и Solo
                   </div>
                 </div>
                 <button
@@ -623,7 +759,6 @@ export default function TutorLessonsPage() {
                 </button>
               </div>
 
-              {/* Переключатель With / Solo */}
               <div className="stepny-mode-tabs">
                 <button
                   type="button"
@@ -650,9 +785,8 @@ export default function TutorLessonsPage() {
               {activeMode === 'with' ? (
                 <>
                   <div className="stepny-info-banner">
-                    <strong>Структура With:</strong> Главная интерактивная доска объяснения темы →
-                    Classwork (15) → Test 1 (20) → Test 2 (20) → Homework (15). У каждого задания на
-                    следующем этапе подключается Interactive Desk (до 5 досок).
+                    <strong>Структура With:</strong> Главная доска → Classwork (15) → Test 1 (20) →
+                    Test 2 (20) → Homework (15). Под каждым заданием работает Interactive Desk (до 3 страниц).
                   </div>
                   <div className="stepny-subtabs">
                     <button
@@ -690,7 +824,7 @@ export default function TutorLessonsPage() {
                   <div className="stepny-info-banner">
                     <strong>Структура Solo:</strong> Видеоурок (
                     {selectedTopic.solo_video_url ? 'ссылка указана' : 'ссылка не добавлена'}) →
-                    отдельный Classwork → Тесты (от 1 до 30 вариантов).
+                    отдельный Classwork → Тесты (1–30 вариантов).
                   </div>
                   <div className="stepny-subtabs">
                     <button
@@ -729,7 +863,7 @@ export default function TutorLessonsPage() {
                 </>
               )}
 
-              {/* Математический редактор задания */}
+              {/* Редактор задания */}
               <form className="stepny-task-editor" onSubmit={handleSaveTask}>
                 <div
                   style={{
@@ -754,7 +888,6 @@ export default function TutorLessonsPage() {
                   </button>
                 </div>
 
-                {/* Панель математических функций */}
                 <div className="stepny-math-toolbar">
                   {MATH_TOOLBAR_BUTTONS.map((btn) => (
                     <button
@@ -772,7 +905,7 @@ export default function TutorLessonsPage() {
                 <textarea
                   ref={questionInputRef}
                   className="stepny-textarea"
-                  placeholder="Например: Вычислите \sqrt{16} + 2^{3} - \frac{10}{2} (или sqrt(16) + 2^3)"
+                  placeholder="Например: Вычислите \sqrt{16} + 2^{3} - \frac{10}{2}"
                   value={qRu}
                   onChange={(e) => setQRu(e.target.value)}
                 />
@@ -817,7 +950,7 @@ export default function TutorLessonsPage() {
                   }}
                 >
                   <div style={{ flex: 1, minWidth: 200 }}>
-                    <label className="stepny-st-label">Правильный числовой ответ (для автопроверки)</label>
+                    <label className="stepny-st-label">Правильный ответ</label>
                     <input
                       className="stepny-st-input"
                       placeholder="Например: 7 или -3.5"
@@ -848,7 +981,7 @@ export default function TutorLessonsPage() {
                 </div>
               </form>
 
-              {/* Список добавленных заданий */}
+              {/* Список заданий */}
               {loadingTasks ? (
                 <div className="stepny-empty-box" style={{ padding: 24 }}>Загрузка заданий...</div>
               ) : visibleTasks.length === 0 ? (
@@ -908,13 +1041,69 @@ export default function TutorLessonsPage() {
         </div>
       </div>
 
+      {/* Модальное окно: Предмет */}
+      {subModal && (
+        <div className="stepny-st-backdrop" onClick={() => setSubModal(false)}>
+          <div className="stepny-st-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="stepny-st-modal-head">
+              <h2 className="stepny-st-modal-title">
+                {editSubId ? 'Редактировать предмет' : 'Новый предмет'}
+              </h2>
+              <button type="button" className="stepny-avatar-close-x" onClick={() => setSubModal(false)}>
+                ×
+              </button>
+            </div>
+            <form onSubmit={handleSaveSubject} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="stepny-st-field">
+                <label className="stepny-st-label">Название предмета (RU) *</label>
+                <input
+                  className="stepny-st-input"
+                  placeholder="Например: Физика, Химия, Английский, ЕНТ"
+                  value={subForm.title_ru}
+                  onChange={(e) => setSubForm({ ...subForm, title_ru: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="stepny-st-field">
+                <label className="stepny-st-label">Название предмета (KZ)</label>
+                <input
+                  className="stepny-st-input"
+                  placeholder="Физика"
+                  value={subForm.title_kk}
+                  onChange={(e) => setSubForm({ ...subForm, title_kk: e.target.value })}
+                />
+              </div>
+              <div className="stepny-st-field">
+                <label className="stepny-st-label">Название предмета (EN)</label>
+                <input
+                  className="stepny-st-input"
+                  placeholder="Physics"
+                  value={subForm.title_en}
+                  onChange={(e) => setSubForm({ ...subForm, title_en: e.target.value })}
+                />
+              </div>
+              <div className="stepny-st-modal-footer">
+                <button type="button" className="stepny-btn-outline" onClick={() => setSubModal(false)}>
+                  Отмена
+                </button>
+                <button type="submit" className="stepny-btn-primary">
+                  Сохранить
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Модальное окно: Раздел */}
       {secModal && (
         <div className="stepny-st-backdrop" onClick={() => setSecModal(false)}>
           <div className="stepny-st-modal" onClick={(e) => e.stopPropagation()}>
             <div className="stepny-st-modal-head">
               <h2 className="stepny-st-modal-title">
-                {editSecId ? 'Редактировать раздел' : `Новый раздел (${selectedGrade} класс)`}
+                {editSecId
+                  ? 'Редактировать раздел'
+                  : `Новый раздел (${currentSubject?.title_ru || ''}, ${selectedGrade} кл.)`}
               </h2>
               <button type="button" className="stepny-avatar-close-x" onClick={() => setSecModal(false)}>
                 ×
@@ -1022,7 +1211,7 @@ export default function TutorLessonsPage() {
                 />
               </div>
               <div className="stepny-st-field">
-                <label className="stepny-st-label">Ссылка на видеоурок (для режима Solo)</label>
+                <label className="stepny-st-label">Ссылка на видеоурок (для Solo)</label>
                 <input
                   type="url"
                   className="stepny-st-input"
@@ -1078,9 +1267,16 @@ export default function TutorLessonsPage() {
                 <select
                   className="stepny-st-input"
                   value={accScope}
-                  onChange={(e) => setAccScope(e.target.value as 'grade' | 'section' | 'topic')}
+                  onChange={(e) =>
+                    setAccScope(e.target.value as 'subject' | 'grade' | 'section' | 'topic')
+                  }
                 >
-                  <option value="grade">Весь {selectedGrade} класс</option>
+                  <option value="subject">
+                    Весь предмет «{currentSubject?.title_ru || '—'}» (все классы)
+                  </option>
+                  <option value="grade">
+                    {currentSubject?.title_ru || 'Предмет'} — {selectedGrade} класс
+                  </option>
                   <option value="section">Конкретный раздел ({selectedGrade} кл.)</option>
                   <option value="topic">Конкретная тема</option>
                 </select>
@@ -1096,7 +1292,7 @@ export default function TutorLessonsPage() {
                     required
                   >
                     <option value="">— Выберите раздел —</option>
-                    {sections.map((s) => (
+                    {visibleSections.map((s) => (
                       <option key={s.id} value={s.id}>
                         Раздел {s.section_number}. {s.title_ru}
                       </option>
@@ -1115,7 +1311,7 @@ export default function TutorLessonsPage() {
                     required
                   >
                     <option value="">— Выберите тему —</option>
-                    {topics.map((t) => (
+                    {currentGradeTopics.map((t) => (
                       <option key={t.id} value={t.id}>
                         Тема {t.topic_number}. {t.title_ru}
                       </option>
@@ -1150,15 +1346,21 @@ export default function TutorLessonsPage() {
                   <div style={{ fontSize: 13, color: '#94a3b8' }}>Пока ничего не открыто</div>
                 ) : (
                   studentAccessItems.map((acc) => {
+                    const sub = subjects.find((s) => s.id === acc.subject_id);
                     const sec = sections.find((s) => s.id === acc.section_id);
                     const top = topics.find((t) => t.id === acc.topic_id);
-                    const targetLabel = acc.grade
-                      ? `${acc.grade} класс целиком`
-                      : sec
-                      ? `Раздел ${sec.section_number}. ${sec.title_ru}`
-                      : top
-                      ? `Тема ${top.topic_number}. ${top.title_ru}`
-                      : 'Доступ к разделу/теме';
+                    const targetLabel =
+                      acc.subject_id && acc.grade
+                        ? `${sub?.title_ru || 'Предмет'} • ${acc.grade} класс`
+                        : acc.subject_id
+                        ? `Предмет: ${sub?.title_ru || '—'} (все классы)`
+                        : acc.grade
+                        ? `${acc.grade} класс целиком`
+                        : sec
+                        ? `Раздел ${sec.section_number}. ${sec.title_ru}`
+                        : top
+                        ? `Тема ${top.topic_number}. ${top.title_ru}`
+                        : 'Доступ к разделу/теме';
 
                     return (
                       <div key={acc.id} className="stepny-access-row">
