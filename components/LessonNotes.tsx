@@ -8,29 +8,40 @@ interface NoteItem {
   file_name?: string;
 }
 
+interface LessonNotesProps {
+  topicId: string;
+  studentId?: string;
+  readOnly?: boolean;
+}
+
 const MAX_PHOTOS = 10;
 const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5 МБ
 
-export function LessonNotes({ topicId }: { topicId: string }) {
+export function LessonNotes({ topicId, studentId, readOnly = false }: LessonNotesProps) {
   const [notes, setNotes] = useState<NoteItem[]>([]);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
 
   const loadNotes = useCallback(async () => {
-    const res = await fetch(`/api/lessons/notes?topic_id=${topicId}`, {
+    const qs = studentId
+      ? `topic_id=${topicId}&student_id=${studentId}`
+      : `topic_id=${topicId}`;
+
+    const res = await fetch(`/api/lessons/notes?${qs}`, {
       credentials: 'same-origin',
     });
     if (res.ok) {
       const data = await res.json();
       setNotes(data.notes || []);
     }
-  }, [topicId]);
+  }, [topicId, studentId]);
 
   useEffect(() => {
     loadNotes();
   }, [loadNotes]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (readOnly) return;
     setError('');
     const files = Array.from(e.target.files || []);
     e.target.value = '';
@@ -82,6 +93,7 @@ export function LessonNotes({ topicId }: { topicId: string }) {
   };
 
   const handleDelete = async (id: string) => {
+    if (readOnly) return;
     const res = await fetch(`/api/lessons/notes?id=${id}`, {
       method: 'DELETE',
       credentials: 'same-origin',
@@ -110,13 +122,17 @@ export function LessonNotes({ topicId }: { topicId: string }) {
         }}
       >
         <div>
-          <strong style={{ fontSize: 16, color: '#0f172a' }}>Загрузить конспект</strong>
+          <strong style={{ fontSize: 16, color: '#0f172a' }}>
+            {readOnly ? 'Конспект ученика' : 'Загрузить конспект'}
+          </strong>
           <div style={{ fontSize: 13, color: '#64748b' }}>
-            До 10 фотографий (только фото), каждая менее 5 МБ • Загружено: {notes.length}/10
+            {readOnly
+              ? `Загружено фотографий: ${notes.length}`
+              : `До 10 фотографий (только фото), каждая менее 5 МБ • Загружено: ${notes.length}/10`}
           </div>
         </div>
 
-        {notes.length < MAX_PHOTOS && (
+        {!readOnly && notes.length < MAX_PHOTOS && (
           <label className="stepny-btn-outline stepny-no-print" style={{ cursor: 'pointer' }}>
             {uploading ? 'Загрузка...' : '+ Выбрать фото'}
             <input
@@ -161,26 +177,28 @@ export function LessonNotes({ topicId }: { topicId: string }) {
                 alt={n.file_name || 'Конспект'}
                 style={{ width: '100%', height: 110, objectFit: 'cover', display: 'block' }}
               />
-              <button
-                type="button"
-                className="stepny-no-print"
-                onClick={() => handleDelete(n.id)}
-                style={{
-                  position: 'absolute',
-                  top: 6,
-                  right: 6,
-                  width: 24,
-                  height: 24,
-                  borderRadius: 999,
-                  border: 'none',
-                  backgroundColor: 'rgba(15,23,42,0.75)',
-                  color: '#fff',
-                  cursor: 'pointer',
-                  fontSize: 14,
-                }}
-              >
-                ×
-              </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  className="stepny-no-print"
+                  onClick={() => handleDelete(n.id)}
+                  style={{
+                    position: 'absolute',
+                    top: 6,
+                    right: 6,
+                    width: 24,
+                    height: 24,
+                    borderRadius: 999,
+                    border: 'none',
+                    backgroundColor: 'rgba(15,23,42,0.75)',
+                    color: '#fff',
+                    cursor: 'pointer',
+                    fontSize: 14,
+                  }}
+                >
+                  ×
+                </button>
+              )}
             </div>
           ))}
         </div>
