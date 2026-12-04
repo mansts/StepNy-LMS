@@ -74,11 +74,14 @@ export function InteractiveDesk({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [pages, setPages] = useState<Record<number, DeskStroke[]>>(() => ({
-    1: initialPages?.[1] || [],
-    ...(initialPages?.[2] ? { 2: initialPages[2] } : {}),
-    ...(initialPages?.[3] ? { 3: initialPages[3] } : {}),
-  }));
+  const [pages, setPages] = useState<Record<number, DeskStroke[]>>(() => {
+    const result: Record<number, DeskStroke[]> = {
+      1: initialPages?.[1] || [],
+    };
+    if (initialPages?.[2]) result[2] = initialPages[2];
+    if (initialPages?.[3]) result[3] = initialPages[3];
+    return result;
+  });
 
   const [pageCount, setPageCount] = useState<number>(() => {
     if (initialPages?.[3]?.length) return 3;
@@ -99,11 +102,12 @@ export function InteractiveDesk({
   // Обновляем при смене пропсов initialPages
   useEffect(() => {
     if (!initialPages) return;
-    setPages({
+        const nextPages: Record<number, DeskStroke[]> = {
       1: initialPages[1] || [],
-      ...(initialPages[2] ? { 2: initialPages[2] } : {}),
-      ...(initialPages[3] ? { 3: initialPages[3] } : {}),
-    });
+    };
+    if (initialPages[2]) nextPages[2] = initialPages[2];
+    if (initialPages[3]) nextPages[3] = initialPages[3];
+    setPages(nextPages);
     if (initialPages[3]?.length) setPageCount(3);
     else if (initialPages[2]?.length) setPageCount(2);
     else setPageCount(1);
